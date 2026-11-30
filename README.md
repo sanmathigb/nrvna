@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/sanmathigb/nrvna/actions/workflows/build.yml/badge.svg)](https://github.com/sanmathigb/nrvna/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Built on llama.cpp](https://img.shields.io/badge/built%20on-llama.cpp-orange.svg)](https://github.com/ggml-org/llama.cpp/tree/b1b770d90)
+[![Built on llama.cpp](https://img.shields.io/badge/built%20on-llama.cpp-orange.svg)](https://github.com/ggml-org/llama.cpp/tree/7778de0c3fe4c4b05857d0abaad6195e470b6515)
 
-Local inference through three independent commands.
+Submit local inference work without waiting for the model.
 
 nrvna separates prompt submission from inference. `wrk` saves work without
 waiting for a model. `nrvnad` processes that work. `flw` reads status and results.
@@ -84,12 +84,11 @@ flw <workspace> <job>           # read status and result
 That is the whole interface: submit, process, read. A job is a directory in the
 workspace, so it waits there until a model runs it.
 
-An example that reads text from a screenshot. It needs the screenshot, a vision
-model, and its matching projector; check daemon status before you drain:
+Run a text job with a compatible local model:
 
 ```sh
-job=$(wrk ./ws "Transcribe the text." --image screenshot.png)
-nrvnad ./ws vision-model.gguf --mmproj mmproj.gguf --drain
+job=$(wrk ./ws "Reply with exactly: ready")
+nrvnad ./ws ./models/text-model.gguf --drain
 flw ./ws "$job"
 ```
 
@@ -102,6 +101,14 @@ The work type is a flag on `wrk`:
 | `--audio <file>` | transcription | `transcript.txt` |
 | `--tts` | speech | `audio.wav` |
 | `--embed` | embedding, for search | `embedding.json` |
+
+Vision needs an image, a compatible vision model, and its matching projector:
+
+```sh
+job=$(wrk ./ws "Describe this image." --image photo.jpg)
+nrvnad ./ws ./models/vision-model.gguf --mmproj ./models/mmproj.gguf --drain
+flw ./ws "$job"
+```
 
 Submit one job or a thousand. Each result is a durable file. Stop if submission
 or inference fails, and check model output against its source before you use it.

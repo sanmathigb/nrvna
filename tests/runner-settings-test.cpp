@@ -1,4 +1,5 @@
 #include "../src/think_filter.hpp"
+#include "../src/chat_output.hpp"
 #include "../src/vision_sampling.hpp"
 #include "../src/worker_threads.hpp"
 
@@ -16,6 +17,7 @@ int main() {
     using nrvna::detail::resolveVisionTemperature;
     using nrvna::detail::stripThinkBlocks;
     using nrvna::detail::threadsPerWorker;
+    using nrvna::detail::extractChatOutput;
 
     if (!promptEndsWithOpenThinkBlock("<|im_start|>assistant\n<think>")) return fail("open think prompt");
     if (promptEndsWithOpenThinkBlock("<think>old</think> answer")) return fail("closed think prompt");
@@ -31,5 +33,17 @@ int main() {
     if (threadsPerWorker(8, 4) != 2) return fail("divide threads across workers");
     if (threadsPerWorker(2, 8) != 1) return fail("keep one thread per worker minimum");
     if (threadsPerWorker(0, 1) != 1) return fail("unknown hardware thread count");
+
+    common_chat_params plain;
+    const std::string inkling_output =
+        "<|content_thinking|>hidden reasoning<|end_message|>2, 3, 5, 7, 11";
+    if (extractChatOutput(inkling_output, plain) != "2, 3, 5, 7, 11") return fail("Inkling output parsing");
+    const std::string marked_inkling_output =
+        "<|message_model|><|content_thinking|>hidden reasoning<|end_message|>"
+        "<|message_model|><|content_text|>2, 3, 5, 7, 11<|end_message|>";
+    if (extractChatOutput(marked_inkling_output, plain) != "2, 3, 5, 7, 11") return fail("marked Inkling output parsing");
+    if (!extractChatOutput("<|content_thinking|>only reasoning<|end_message|>", plain).empty()) {
+        return fail("Inkling reasoning is not returned as answer text");
+    }
     return 0;
 }

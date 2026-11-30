@@ -20,6 +20,7 @@ struct llama_vocab;
 struct mtmd_context;
 struct mtmd_bitmap;
 struct common_chat_templates;
+struct common_chat_params;
 
 namespace nrvna {
 
@@ -105,8 +106,8 @@ private:
 
     [[nodiscard]] bool initializeModel(const std::string& modelPath) noexcept;
     void cleanup() noexcept;
-    std::string formatPrompt(const std::string& content);
-    std::string formatMultimodalPrompt(const std::string& prompt, size_t imageCount, const char* marker);
+    common_chat_params formatPrompt(const std::string& content);
+    common_chat_params formatMultimodalPrompt(const std::string& prompt, size_t imageCount, const char* marker);
     SamplingConfig buildSamplingConfig() const;
     void buildContextParams(int n_prompt, const SamplingConfig& config, llama_context_params& params) const;
     llama_sampler* buildSampler(const SamplingConfig& config, const llama_vocab* vocab,
