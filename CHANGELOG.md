@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.2
+
+Updates the llama.cpp backend, so the binaries change from 0.2.1.
 
 - Update llama.cpp for Inkling 2 support. Parse its structured chat output so
   saved results contain answer text, not reasoning or control markers.
