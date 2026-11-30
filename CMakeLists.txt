@@ -118,6 +118,12 @@ if(BUILD_TESTING)
     target_include_directories(filesystem-job-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
     add_executable(runner-settings-test tests/runner-settings-test.cpp)
+    target_link_libraries(runner-settings-test PRIVATE ${NRVNA_LLAMA_COMMON_TARGET})
+    target_include_directories(runner-settings-test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/llama.cpp/common
+        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/llama.cpp/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/llama.cpp/vendor
+    )
 
     add_custom_target(nrvna_test_binaries DEPENDS ${NRVNA_TEST_BINS})
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Update llama.cpp for Inkling 2 support. Parse its structured chat output so
+  saved results contain answer text, not reasoning or control markers.
+- Add `NRVNA_REASONING_EFFORT` for templates that accept that setting. An
+  explicit value overrides `NRVNA_THINKING=0`.
+
 ## 0.2.1 (2026-11-25)
 
 Documentation-only release. The binaries are unchanged from 0.2.0. This release

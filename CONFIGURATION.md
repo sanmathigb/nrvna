@@ -59,9 +59,15 @@ these fallback values.
 | `NRVNA_REPEAT_LAST_N` | `64` | Repeat-penalty window |
 | `NRVNA_SEED` | `0` | Sampler seed |
 | `NRVNA_THINKING` | enabled | Set exactly `0` to disable supported thinking templates |
+| `NRVNA_REASONING_EFFORT` | model template default | Pass a string or number as the `reasoning_effort` template input |
 | `NRVNA_CHAT_TEMPLATE_FILE` | GGUF template | Chat-template override; unreadable files fail startup |
 
 `NRVNA_N_PREDICT` is a legacy alias used only when `NRVNA_PREDICT` is unset.
+An explicit `NRVNA_REASONING_EFFORT` takes precedence over `NRVNA_THINKING=0`.
+When thinking is disabled without an explicit effort, nrvna passes `none` to
+templates that use `reasoning_effort`. Valid values depend on the model. For
+Inkling 2 Mini, the GGUF guide accepts named levels or a number from `0.0` to
+`0.99`; use `NRVNA_REASONING_EFFORT=0.0` to request the lowest numeric effort.
 
 ## Context and batching
 

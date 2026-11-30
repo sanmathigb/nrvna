@@ -147,7 +147,7 @@ daemon to finish the queue.
 
 ### Backend version
 
-The backend submodule is pinned to llama.cpp v1.0.0 at commit `b1b770d90`.
+The backend submodule is pinned to llama.cpp commit `7778de0c3fe4c4b05857d0abaad6195e470b6515`.
 nrvna links the local llama, mtmd, and common libraries. It does not enable the
 upstream HTTP server. nrvna uses the backend APIs for model loading, media,
 chat templates, and structured output.

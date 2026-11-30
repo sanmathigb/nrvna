@@ -179,8 +179,9 @@ parallel jobs depends on the machine, so measure before you raise the count. A
 worker count above the CPU thread count oversubscribes the CPU.
 
 The settings you will use most are `NRVNA_WORKERS`, `NRVNA_MAX_CTX`,
-`NRVNA_PREDICT`, `NRVNA_BATCH`, `NRVNA_UBATCH`, the sampling values (`NRVNA_TEMP`,
-`NRVNA_TOP_K`, `NRVNA_TOP_P`, `NRVNA_MIN_P`), and `NRVNA_GPU_LAYERS`.
+`NRVNA_PREDICT`, `NRVNA_REASONING_EFFORT`, `NRVNA_BATCH`, `NRVNA_UBATCH`, the
+sampling values (`NRVNA_TEMP`, `NRVNA_TOP_K`, `NRVNA_TOP_P`, `NRVNA_MIN_P`), and
+`NRVNA_GPU_LAYERS`.
 `CONFIGURATION.md` lists defaults and precedence. Change a setting for a reason,
 not as a ritual.
 

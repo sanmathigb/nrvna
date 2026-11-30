@@ -13,6 +13,7 @@
 #include "llama.h"
 #include "mtmd.h"
 #include "mtmd-helper.h"
+#include "chat_output.hpp"
 #include "think_filter.hpp"
 #include "vision_sampling.hpp"
 #include "worker_threads.hpp"
@@ -45,6 +46,23 @@ int   Runner::gguf_repeat_last_n_  = 64;
 // because the underlying GGML compute graph has shared state that corrupts
 // when multiple vision encodings run simultaneously
 static std::mutex vision_encoding_mutex_;
+
+static void applyReasoningEffort(common_chat_templates_inputs& inputs) {
+    const char* effort = std::getenv("NRVNA_REASONING_EFFORT");
+    if (effort && *effort) {
+        common_json value = common_json::parse_no_throw(effort);
+        if (!value.is_string() && !value.is_number()) {
+            value = common_json(std::string(effort));
+        }
+        inputs.chat_template_kwargs["reasoning_effort"] = value.dump();
+        return;
+    }
+
+    const char* thinking = std::getenv("NRVNA_THINKING");
+    if (thinking && std::string(thinking) == "0") {
+        inputs.chat_template_kwargs["reasoning_effort"] = "\"none\"";
+    }
+}
 
 struct LlamaContextDeleter {
     void operator()(llama_context* ctx) const noexcept {
@@ -573,7 +591,7 @@ EmbedResult Runner::embedVision(const std::string& prompt, const std::vector<std
     llama_context* ctx = nullptr;
     try {
         const char* marker = mtmd_get_marker(mtmd_ctx_);
-        std::string formatted_prompt = formatMultimodalPrompt(prompt, imagePaths.size(), marker);
+        std::string formatted_prompt = formatMultimodalPrompt(prompt, imagePaths.size(), marker).prompt.str();
 
         bitmaps = loadImages(imagePaths);
         if (bitmaps.empty()) {
@@ -702,7 +720,8 @@ RunResult Runner::runText(const std::string& prompt, const GenerationOptions& op
 
     try {
         SamplingConfig config = buildSamplingConfig();
-        std::string formatted_prompt = formatPrompt(prompt);
+        auto chat = formatPrompt(prompt);
+        std::string formatted_prompt = chat.prompt.str();
         const llama_vocab* vocab = llama_model_get_vocab(shared_model_.get());
         const int n_prompt = -llama_tokenize(vocab, formatted_prompt.c_str(), formatted_prompt.size(), NULL, 0, true, true);
         if (n_prompt <= 0) {
@@ -775,8 +794,6 @@ RunResult Runner::runText(const std::string& prompt, const GenerationOptions& op
 
         std::string output;
         llama_token new_token_id;
-        const bool prompt_opens_think = detail::promptEndsWithOpenThinkBlock(formatted_prompt);
-
         int generated = 0;
         for (; generated < config.n_predict; ) {
             new_token_id = llama_sampler_sample(smpl.get(), ctx.get(), -1);
@@ -801,9 +818,9 @@ RunResult Runner::runText(const std::string& prompt, const GenerationOptions& op
         }
 
         LOG_INFO("Generated " + std::to_string(output.size()) + " bytes");
-        output = detail::stripThinkBlocks(output, prompt_opens_think);
-        if (prompt_opens_think && output.empty()) {
-            return {false, "", "No answer remained after removing model reasoning; increase NRVNA_PREDICT or disable thinking"};
+        output = detail::extractChatOutput(output, chat);
+        if (output.empty()) {
+            return {false, "", "Model produced no answer text; increase NRVNA_PREDICT or adjust its chat template"};
         }
         return {true, output, ""};
 
@@ -840,7 +857,8 @@ RunResult Runner::runVision(const std::string& prompt, const std::vector<std::fi
         LOG_INFO("Vision job: " + std::to_string(imagePaths.size()) + " image(s), temp=" + std::to_string(config.temp));
 
         const char* marker = mtmd_default_marker();
-        std::string formatted_prompt = formatMultimodalPrompt(prompt, imagePaths.size(), marker);
+        auto chat = formatMultimodalPrompt(prompt, imagePaths.size(), marker);
+        std::string formatted_prompt = chat.prompt.str();
 
         auto loadStart = std::chrono::steady_clock::now();
         BitmapList bitmaps{loadImages(imagePaths)};
@@ -911,7 +929,6 @@ RunResult Runner::runVision(const std::string& prompt, const std::vector<std::fi
         // Token generation loop with explicit position tracking (matches reference)
         std::string output;
         llama_token new_token_id;
-        const bool prompt_opens_think = detail::promptEndsWithOpenThinkBlock(formatted_prompt);
         LlamaBatchOwner batchOwner(1);
         llama_batch& batch = batchOwner.value;
         std::string generationError;
@@ -949,9 +966,9 @@ RunResult Runner::runVision(const std::string& prompt, const std::vector<std::fi
         }
 
         LOG_INFO("Generated " + std::to_string(output.size()) + " bytes before strip");
-        output = detail::stripThinkBlocks(output, prompt_opens_think);
-        if (prompt_opens_think && output.empty()) {
-            return {false, "", "No answer remained after removing model reasoning; increase NRVNA_PREDICT or disable thinking"};
+        output = detail::extractChatOutput(output, chat);
+        if (output.empty()) {
+            return {false, "", "Model produced no answer text; increase NRVNA_PREDICT or adjust its chat template"};
         }
         return {true, output, ""};
 
@@ -1123,9 +1140,11 @@ bool Runner::supportsLfm3AudioGeneration() const noexcept {
     return mtmd_ctx_ && mtmd_gen_audio_get_info(mtmd_ctx_).type == MTMD_GEN_AUDIO_TYPE_LFM3A;
 }
 
-std::string Runner::formatPrompt(const std::string& content) {
+common_chat_params Runner::formatPrompt(const std::string& content) {
+    common_chat_params empty;
     if (!chat_templates_) {
-        return content;
+        empty.prompt = common_chat_prompt(content);
+        return empty;
     }
 
     common_chat_msg msg;
@@ -1142,12 +1161,13 @@ std::string Runner::formatPrompt(const std::string& content) {
     if (thinking && std::string(thinking) == "0") {
         inputs.enable_thinking = false;
     }
+    applyReasoningEffort(inputs);
 
     auto params = common_chat_templates_apply(chat_templates_, inputs);
-    return params.prompt.str();
+    return params;
 }
 
-std::string Runner::formatMultimodalPrompt(const std::string& prompt, size_t imageCount, const char* marker) {
+common_chat_params Runner::formatMultimodalPrompt(const std::string& prompt, size_t imageCount, const char* marker) {
     std::string content = prompt;
     if (prompt.find(marker) == std::string::npos) {
         std::string prefix;
@@ -1157,8 +1177,10 @@ std::string Runner::formatMultimodalPrompt(const std::string& prompt, size_t ima
         content = prefix + prompt;
     }
 
+    common_chat_params empty;
     if (!chat_templates_) {
-        return content;
+        empty.prompt = common_chat_prompt(content);
+        return empty;
     }
 
     common_chat_msg msg;
@@ -1175,9 +1197,10 @@ std::string Runner::formatMultimodalPrompt(const std::string& prompt, size_t ima
     if (thinking && std::string(thinking) == "0") {
         inputs.enable_thinking = false;
     }
+    applyReasoningEffort(inputs);
 
     auto params = common_chat_templates_apply(chat_templates_, inputs);
-    return params.prompt.str();
+    return params;
 }
 
 std::vector<mtmd_bitmap*> Runner::loadImages(const std::vector<std::filesystem::path>& imagePaths) const {
