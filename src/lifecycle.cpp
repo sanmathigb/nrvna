@@ -13,6 +13,7 @@
 #include <thread>
 #include <fcntl.h>
 #include <sys/file.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #ifdef __APPLE__
 #include <libproc.h>
@@ -29,8 +30,13 @@ namespace {
 int tryAcquireLock(const std::filesystem::path& ws, bool& daemonHoldsIt) {
     daemonHoldsIt = false;
     auto lockPath = ws / kLockFile;
-    int fd = ::open(lockPath.c_str(), O_RDWR | O_CREAT, 0644);
+    int fd = ::open(lockPath.c_str(), O_RDWR | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0644);
     if (fd < 0) return -1;                    // workspace unwritable/missing
+    struct stat st{};
+    if (::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+        (void)::close(fd);
+        return -1;
+    }
     if (::flock(fd, LOCK_EX | LOCK_NB) != 0) {
         daemonHoldsIt = true;                 // someone else holds it
         (void)::close(fd);
@@ -106,6 +112,24 @@ void parseInfo(const std::filesystem::path& ws, DaemonInfo& info) {
     info.started_at = field("started_at");
     auto wk = s.find("\"workers\":");
     if (wk != std::string::npos) info.workers = std::atoi(s.c_str() + wk + 10);
+}
+
+// Publish a fixed-name workspace file without following a symlink: write a
+// temp file and rename over the target, so a linked path is replaced, not
+// its external target. Same technique as the daemon PID write.
+bool writeFileAtomically(const std::filesystem::path& path, const std::string& content) {
+    std::string tmp = path.string() + ".XXXXXX";
+    const int fd = ::mkstemp(tmp.data());
+    if (fd < 0) return false;
+    bool ok = ::write(fd, content.data(), content.size()) == static_cast<ssize_t>(content.size());
+    if (::close(fd) != 0) ok = false;
+    std::error_code ec;
+    if (ok) {
+        std::filesystem::rename(tmp, path, ec);
+        ok = !ec;
+    }
+    if (!ok) std::filesystem::remove(tmp, ec);
+    return ok;
 }
 
 } // namespace
@@ -187,21 +211,15 @@ int stopDaemon(const std::filesystem::path& ws, int timeoutSeconds) {
 
 bool writeRuntimeFiles(const std::filesystem::path& ws, const DaemonInfo& info) {
     try {
-        {
-            std::ofstream f(ws / kInfoFile);
-            if (!f) return false;
-            f << "{\"pid\":" << info.pid
-              << ",\"model\":\"" << escapeJson(info.model) << "\""
-              << ",\"mmproj\":\"" << escapeJson(info.mmproj) << "\""
-              << ",\"vocoder\":\"" << escapeJson(info.vocoder) << "\""
-              << ",\"workers\":" << info.workers
-              << ",\"started_at\":\"" << escapeJson(info.started_at) << "\"}\n";
-        }
-        {
-            std::ofstream f(ws / kReadyFile);
-            if (!f) return false;
-            f << info.started_at << "\n";
-        }
+        const std::string infoJson =
+            "{\"pid\":" + std::to_string(info.pid)
+            + ",\"model\":\"" + escapeJson(info.model) + "\""
+            + ",\"mmproj\":\"" + escapeJson(info.mmproj) + "\""
+            + ",\"vocoder\":\"" + escapeJson(info.vocoder) + "\""
+            + ",\"workers\":" + std::to_string(info.workers)
+            + ",\"started_at\":\"" + escapeJson(info.started_at) + "\"}\n";
+        if (!writeFileAtomically(ws / kInfoFile, infoJson)) return false;
+        if (!writeFileAtomically(ws / kReadyFile, info.started_at + "\n")) return false;
         return true;
     } catch (...) {
         return false;

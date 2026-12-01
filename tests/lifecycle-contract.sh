@@ -101,4 +101,40 @@ if "$bin_dir/nrvnad" "$tmp/ws3" "$tmp/model.gguf" --workers 2oops >/dev/null 2>&
     echo "daemon accepted a partially numeric worker count" >&2; exit 1
 fi
 
+# A lock link must never redirect startup writes or maintenance locking.
+mkdir -p "$tmp/unsafe-lock"
+echo 'keep this file' > "$tmp/lock-target"
+ln -s "$tmp/lock-target" "$tmp/unsafe-lock/.nrvnad.lock"
+if "$bin_dir/nrvnad" "$tmp/unsafe-lock" definitely-missing-model > /dev/null 2>"$tmp/unsafe-lock.err"; then
+    echo "daemon accepted a linked lock" >&2; exit 1
+fi
+[ "$(cat "$tmp/lock-target")" = 'keep this file' ] || {
+    echo "daemon overwrote the lock link target" >&2; exit 1;
+}
+grep -q 'workspace lock' "$tmp/unsafe-lock.err"
+if "$bin_dir/nrvnad" clean "$tmp/unsafe-lock" >/dev/null 2>&1; then
+    echo "maintenance accepted a linked lock" >&2; exit 1
+fi
+echo 'stale' > "$tmp/unsafe-lock/.nrvnad.pid"
+"$bin_dir/nrvnad" status "$tmp/unsafe-lock" >/dev/null 2>&1 && exit 1
+[ -f "$tmp/unsafe-lock/.nrvnad.pid" ] || {
+    echo "status acquired a linked lock and cleaned lifecycle files" >&2; exit 1;
+}
+mkdir -p "$tmp/fifo-lock"
+mkfifo "$tmp/fifo-lock/.nrvnad.lock"
+"$bin_dir/nrvnad" "$tmp/fifo-lock" definitely-missing-model >/dev/null 2>"$tmp/fifo-lock.err" && exit 1
+grep -q 'workspace lock is not a regular file' "$tmp/fifo-lock.err"
+if "$bin_dir/nrvnad" clean "$tmp/fifo-lock" >/dev/null 2>&1; then
+    echo "maintenance accepted a FIFO lock" >&2; exit 1
+fi
+
+# PID publication replaces the link itself, not its target.
+mkdir -p "$tmp/unsafe-pid"
+echo 'keep this file' > "$tmp/pid-target"
+ln -s "$tmp/pid-target" "$tmp/unsafe-pid/.nrvnad.pid"
+"$bin_dir/nrvnad" "$tmp/unsafe-pid" definitely-missing-model >/dev/null 2>&1 && exit 1
+[ "$(cat "$tmp/pid-target")" = 'keep this file' ]
+[ ! -L "$tmp/unsafe-pid/.nrvnad.pid" ]
+grep -Eq '^[0-9]+$' "$tmp/unsafe-pid/.nrvnad.pid"
+
 echo "lifecycle-contract: all checks passed"
