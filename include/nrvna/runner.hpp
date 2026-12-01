@@ -38,7 +38,7 @@ struct ModelInfo {
 
 struct RunResult {
     bool ok = false;
-    std::string output;
+    std::string output; // A failed run can retain raw partial text for response.txt.
     std::string error;
 };
 

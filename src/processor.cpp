@@ -269,8 +269,14 @@ ProcessResult Processor::process(const JobId& jobId, int workerId) noexcept {
                 }
             } else {
                 printJobStatus(jobId, contract::toString(Status::Failed), elapsed);
-                completeJob(getJobPath(contract::kProcessingDir, jobId), elapsed, {contract::kErrorFile}, contract::toString(Status::Failed));
-                (void)finalizeFailure(jobId, sttResult.error);
+                std::vector<std::string> artifacts{contract::kErrorFile};
+                std::optional<std::string> partial;
+                if (!sttResult.output.empty()) {
+                    artifacts.push_back(contract::kResponseFile);
+                    partial = sttResult.output;
+                }
+                completeJob(getJobPath(contract::kProcessingDir, jobId), elapsed, artifacts, contract::toString(Status::Failed));
+                (void)finalizeFailure(jobId, sttResult.error, partial);
                 LOG_WARN("STT job failed: " + jobId + " - " + sttResult.error);
                 return ProcessResult::Failed;
             }
@@ -344,8 +350,14 @@ ProcessResult Processor::process(const JobId& jobId, int workerId) noexcept {
             }
         } else {
             printJobStatus(jobId, contract::toString(Status::Failed), elapsed);
-            completeJob(getJobPath(contract::kProcessingDir, jobId), elapsed, {contract::kErrorFile}, contract::toString(Status::Failed));
-            (void)finalizeFailure(jobId, result.error);
+            std::vector<std::string> artifacts{contract::kErrorFile};
+            std::optional<std::string> partial;
+            if (!result.output.empty()) {
+                artifacts.push_back(contract::kResponseFile);
+                partial = result.output;
+            }
+            completeJob(getJobPath(contract::kProcessingDir, jobId), elapsed, artifacts, contract::toString(Status::Failed));
+            (void)finalizeFailure(jobId, result.error, partial);
             LOG_WARN("Job failed during inference: " + jobId + " - " + result.error);
             return ProcessResult::Failed;
         }

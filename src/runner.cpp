@@ -795,10 +795,12 @@ RunResult Runner::runText(const std::string& prompt, const GenerationOptions& op
         std::string output;
         llama_token new_token_id;
         int generated = 0;
+        bool reachedEnd = false;
         for (; generated < config.n_predict; ) {
             new_token_id = llama_sampler_sample(smpl.get(), ctx.get(), -1);
 
             if (llama_vocab_is_eog(vocab, new_token_id)) {
+                reachedEnd = true;
                 break;
             }
 
@@ -818,6 +820,9 @@ RunResult Runner::runText(const std::string& prompt, const GenerationOptions& op
         }
 
         LOG_INFO("Generated " + std::to_string(output.size()) + " bytes");
+        if (!reachedEnd) {
+            return {false, output, "Generation limit reached before end of generation; increase NRVNA_PREDICT or NRVNA_MAX_CTX"};
+        }
         output = detail::extractChatOutput(output, chat);
         if (output.empty()) {
             return {false, "", "Model produced no answer text; increase NRVNA_PREDICT or adjust its chat template"};
@@ -932,11 +937,13 @@ RunResult Runner::runVision(const std::string& prompt, const std::vector<std::fi
         LlamaBatchOwner batchOwner(1);
         llama_batch& batch = batchOwner.value;
         std::string generationError;
+        bool reachedEnd = false;
 
         for (int i = 0; i < config.n_predict; ++i) {
             new_token_id = llama_sampler_sample(smpl.get(), ctx.get(), -1);
 
             if (llama_vocab_is_eog(vocab, new_token_id)) {
+                reachedEnd = true;
                 break;
             }
 
@@ -966,6 +973,9 @@ RunResult Runner::runVision(const std::string& prompt, const std::vector<std::fi
         }
 
         LOG_INFO("Generated " + std::to_string(output.size()) + " bytes before strip");
+        if (!reachedEnd) {
+            return {false, output, "Generation limit reached before end of generation; increase NRVNA_PREDICT or NRVNA_MAX_CTX"};
+        }
         output = detail::extractChatOutput(output, chat);
         if (output.empty()) {
             return {false, "", "Model produced no answer text; increase NRVNA_PREDICT or adjust its chat template"};
@@ -1092,11 +1102,13 @@ RunResult Runner::runStt(const std::string& prompt, const std::vector<std::files
         LlamaBatchOwner batchOwner(1);
         llama_batch& batch = batchOwner.value;
         std::string generationError;
+        bool reachedEnd = false;
 
         for (int i = 0; i < config.n_predict; ++i) {
             llama_token new_token_id = llama_sampler_sample(smpl.get(), ctx.get(), -1);
 
             if (llama_vocab_is_eog(vocab, new_token_id)) {
+                reachedEnd = true;
                 break;
             }
 
@@ -1124,6 +1136,9 @@ RunResult Runner::runStt(const std::string& prompt, const std::vector<std::files
             return {false, "", generationError};
         }
 
+        if (!reachedEnd) {
+            return {false, output, "Generation limit reached before end of transcription; increase NRVNA_STT_PREDICT or NRVNA_MAX_CTX"};
+        }
         output = extractAsrText(output);
         LOG_INFO("STT generated " + std::to_string(output.size()) + " chars");
         if (output.empty()) {
