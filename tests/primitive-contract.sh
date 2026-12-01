@@ -273,4 +273,23 @@ printf 'transcribed\n' > "$kept_dir/transcript.txt"
 [ "$(cat "$kept_dir/transcript.txt")" = transcribed ]
 [ -f "$dummy_wav" ]
 
+# Structured output rejects schema rules a grammar cannot enforce (#3).
+printf '{"type":"integer","minimum":1,"maximum":5}' > "$tmp/bounded.schema.json"
+if "$bin_dir/wrk" "$tmp/schema-ws" "pick a number" --json-schema "$tmp/bounded.schema.json" \
+        >/dev/null 2>"$tmp/schema.err"; then
+    echo "wrk accepted an unenforceable numeric-bound schema" >&2; exit 1
+fi
+grep -q "cannot be enforced" "$tmp/schema.err"
+
+# An oversize prompt stays visible to counts; the daemon fails it, never hides
+# it. A lower daemon limit used to strand such a job in ready/ forever (#4).
+big_ws="$tmp/oversize"
+big_id="$("$bin_dir/wrk" "$big_ws" "abcdefghij")"
+queued="$(NRVNA_MAX_PROMPT_SIZE=3 "$bin_dir/flw" "$big_ws" --json)"
+case "$queued" in
+    *'"queued":1'*) ;;
+    *) echo "oversize job hidden from counts: $queued" >&2; exit 1 ;;
+esac
+[ -d "$big_ws/input/ready/$big_id" ]
+
 echo "primitive-contract: all checks passed"
