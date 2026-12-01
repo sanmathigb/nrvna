@@ -155,19 +155,27 @@ Status Flow::status(const JobId& id) const noexcept {
     try {
         if (!contract::isValidJobId(id)) return Status::Missing;
         // Check upstream states first: jobs move queued → running → done/failed,
-        // so a mid-check rename is re-observed downstream instead of reading as
-        // Missing (which callers like `flw -w` treat as terminal).
-        if (std::filesystem::exists(contract::jobDir(workspace_, Status::Queued, id))) {
-            return Status::Queued;
-        }
-        if (std::filesystem::exists(contract::jobDir(workspace_, Status::Running, id))) {
-            return Status::Running;
-        }
-        if (std::filesystem::exists(contract::jobDir(workspace_, Status::Done, id))) {
-            return Status::Done;
-        }
-        if (std::filesystem::exists(contract::jobDir(workspace_, Status::Failed, id))) {
-            return Status::Failed;
+        // so a mid-check forward rename is re-observed downstream instead of
+        // reading as Missing (which callers like `flw -w` treat as terminal).
+        // Recovery is the one BACKWARD move (processing → ready) and runs at
+        // daemon start; a scan that checks ready before the move and processing
+        // after can miss the job in both. Recovery moves each job at most once,
+        // so a single re-scan resolves that window.
+        // ponytail: two passes; only a pathological repeat-crash loop could
+        // move a job backward on both passes. One retry is the ceiling.
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            if (std::filesystem::exists(contract::jobDir(workspace_, Status::Queued, id))) {
+                return Status::Queued;
+            }
+            if (std::filesystem::exists(contract::jobDir(workspace_, Status::Running, id))) {
+                return Status::Running;
+            }
+            if (std::filesystem::exists(contract::jobDir(workspace_, Status::Done, id))) {
+                return Status::Done;
+            }
+            if (std::filesystem::exists(contract::jobDir(workspace_, Status::Failed, id))) {
+                return Status::Failed;
+            }
         }
 
         return Status::Missing;
