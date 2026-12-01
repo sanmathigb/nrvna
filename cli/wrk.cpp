@@ -61,6 +61,28 @@ bool readStructuredFile(const std::filesystem::path& path, std::string& content,
     return true;
 }
 
+// Keywords a GBNF grammar cannot enforce: a grammar constrains token shape,
+// not numeric value, so these are silently dropped by the schema→grammar
+// converter and the model can emit out-of-range numbers that still parse as
+// JSON. Reject them at submit rather than publish a schema violation as done.
+const char* unsupportedSchemaKeyword(const nlohmann::ordered_json& node) {
+    static const char* kUnsupported[] = {
+        "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"};
+    if (node.is_object()) {
+        for (const char* keyword : kUnsupported) {
+            if (node.contains(keyword)) return keyword;
+        }
+        for (const auto& item : node.items()) {
+            if (const char* hit = unsupportedSchemaKeyword(item.value())) return hit;
+        }
+    } else if (node.is_array()) {
+        for (const auto& value : node) {
+            if (const char* hit = unsupportedSchemaKeyword(value)) return hit;
+        }
+    }
+    return nullptr;
+}
+
 } // namespace
 
 void printUsage() {
@@ -272,6 +294,12 @@ int main(int argc, char* argv[]) {
                 return 1;
             }
             auto schema = nlohmann::ordered_json::parse(submitOptions.schema);
+            if (const char* keyword = unsupportedSchemaKeyword(schema)) {
+                std::cerr << "Error: JSON Schema keyword '" << keyword
+                          << "' cannot be enforced by grammar-constrained generation; "
+                             "remove it or validate the result yourself\n";
+                return 1;
+            }
             submitOptions.grammar = json_schema_to_grammar(common_json::parse(schema.dump()), true);
             submitOptions.output_format = "json_schema";
         } catch (const std::exception& e) {
