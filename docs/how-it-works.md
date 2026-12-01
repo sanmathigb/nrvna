@@ -51,6 +51,12 @@ input/ready/  →  processing/  →  output/
 Workers claim jobs and publish results with atomic directory renames. Do not
 edit a job after `wrk` publishes it under `input/ready/`.
 
+A generation job fails if it reaches its output limit before the model signals
+completion. A failed text, vision, or transcription job keeps raw partial text
+in `response.txt` when available. This text can include model control markers
+and can violate the requested grammar. `flw --json` reports it as `partial`.
+Speech generation does not publish an incomplete audio file.
+
 ## Work types
 
 | Work | Submit with | Result |
@@ -76,6 +82,10 @@ retention and cleanup rules. Check installed command help for options in your
 release.
 
 nrvna does not accept video or mixed image-and-audio jobs.
+
+Job metadata must be a regular file of at most 1,000,000 bytes. Readers reject
+symbolic links and special files. Submission fails if its metadata exceeds
+this limit.
 
 ## Recovery
 
