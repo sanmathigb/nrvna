@@ -156,6 +156,10 @@ Run `bash tests/backend-smoke.sh` with existing models to check text, structured
 JSON, and embeddings. Supply a vision model and projector to also check image
 input. The script retains temporary artifacts and downloads nothing.
 
+Run `bash tests/generation-limit.sh build /path/to/text-model.gguf` to check
+that a token limit fails the job and preserves partial text. The same test
+checks that a complete grammar result succeeds with a larger token budget.
+
 The CTest suite and `tests/backend-smoke.sh` cover text, constrained JSON, and
 embeddings; run them to verify a build. Speech, vision, TTS, GPU inference, and
 Linux have no automated runtime check, so validate those paths on your own
