@@ -717,7 +717,7 @@ int main(int argc, char * argv[]) {
             written = !ec;
         }
         if (!written) {
-            if (fd >= 0) std::filesystem::remove(temporary, ec);
+            std::filesystem::remove(temporary, ec);
             std::cerr << "Error: cannot publish daemon PID: " << pidPath << "\n";
             releaseWorkspaceLock();
             return 1;
