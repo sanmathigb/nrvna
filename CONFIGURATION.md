@@ -100,6 +100,9 @@ Increasing `NRVNA_MAX_CTX` does not carry state between `wrk` submissions.
 | `NRVNA_MAX_AUDIO_SIZE` | `209715200` | Maximum submitted audio size in bytes (200 MiB) |
 | `NRVNA_MAX_PROMPT_SIZE` | `10000000` | Maximum `prompt.txt` size read by the daemon |
 
+Each job can contain at most 32 images and 16 million combined decoded pixels.
+The daemon checks these limits before it decodes image pixels.
+
 For vision jobs, `NRVNA_VISION_TEMP` has the highest priority. Otherwise,
 nrvna uses `NRVNA_TEMP`, then the GGUF temperature hint. It uses `0.3` only
 when neither value exists. Other sampling values use their normal precedence.

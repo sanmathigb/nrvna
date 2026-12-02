@@ -5,6 +5,7 @@
  */
 
 #include "nrvna/runner.hpp"
+#include "nrvna/contract.hpp"
 #include "nrvna/logger.hpp"
 #include "llama_util.hpp"
 #include "chat.h"
@@ -1219,15 +1220,44 @@ common_chat_params Runner::formatMultimodalPrompt(const std::string& prompt, siz
 }
 
 std::vector<mtmd_bitmap*> Runner::loadImages(const std::vector<std::filesystem::path>& imagePaths) const {
+    if (!contract::isValidImageCount(imagePaths.size())) return {};
+
     std::vector<mtmd_bitmap*> bitmaps;
     bitmaps.reserve(imagePaths.size());
+    std::uint64_t totalPixels = 0;
+    const auto options = mtmd_helper_init_opt_default();
+    const auto maxBytes = static_cast<std::uintmax_t>(env_positive_int("NRVNA_MAX_IMAGE_SIZE", 50 * 1024 * 1024));
     for (const auto& path : imagePaths) {
-        auto res = mtmd_helper_bitmap_init_from_file(mtmd_ctx_, path.c_str(), false,
-                                                   mtmd_helper_init_opt_default());
-        if (!res.bitmap) {
+        std::error_code ec;
+        const auto size = std::filesystem::file_size(path, ec);
+        if (ec || size == 0 || size > maxBytes || size > static_cast<std::uintmax_t>(std::numeric_limits<int>::max())) {
             freeBitmaps(bitmaps);
             return {};
         }
+
+        std::vector<unsigned char> data(static_cast<std::size_t>(size));
+        std::ifstream file(path, std::ios::binary);
+        if (!file || !file.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(data.size()))) {
+            freeBitmaps(bitmaps);
+            return {};
+        }
+
+        mtmd_helper_media_meta media{};
+        if (mtmd_helper_get_media_meta(data.data(), data.size(), options, &media) != 0 ||
+            media.type != MTMD_HELPER_MEDIA_TYPE_IMAGE ||
+            !contract::canAddImagePixels(totalPixels, media.width, media.height)) {
+            freeBitmaps(bitmaps);
+            return {};
+        }
+        totalPixels += static_cast<std::uint64_t>(media.width) * media.height;
+
+        auto res = mtmd_helper_bitmap_init_from_buf(mtmd_ctx_, data.data(), data.size(), false, options);
+        if (!res.bitmap) {
+            if (res.video_ctx) mtmd_helper_video_free(res.video_ctx);
+            freeBitmaps(bitmaps);
+            return {};
+        }
+        if (res.video_ctx) mtmd_helper_video_free(res.video_ctx);
         bitmaps.push_back(res.bitmap);
     }
     return bitmaps;

@@ -1,4 +1,5 @@
 #include "nrvna/meta.hpp"
+#include "nrvna/contract.hpp"
 #include "nrvna/scanner.hpp"
 #include "nrvna/server.hpp"
 #include "nrvna/work.hpp"
@@ -45,6 +46,10 @@ int main() {
     const auto audioJob = work.submitAudio("", {audio});
     CHECK(imageJob.ok);
     CHECK(audioJob.ok);
+    const std::vector<fs::path> tooManyImages(contract::kMaxImagesPerJob + 1, image);
+    const auto oversizedBatch = work.submit("", JobType::Embed, tooManyImages);
+    CHECK(!oversizedBatch.ok);
+    CHECK(oversizedBatch.error == SubmissionError::InvalidSize);
     CHECK(!fs::exists(workspace / "input/ready" / imageJob.id / "images"));
     CHECK(!fs::exists(workspace / "input/ready" / audioJob.id / "audio"));
 
