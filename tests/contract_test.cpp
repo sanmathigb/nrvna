@@ -53,6 +53,15 @@ int main() {
     CHECK(!contract::isValidJobId("bad/id"));
     CHECK(!contract::isValidJobId(std::string(129, '1')));
 
+    // Bound decoded image memory before the multimodal decoder allocates pixels.
+    CHECK(contract::isValidImageCount(1));
+    CHECK(contract::isValidImageCount(contract::kMaxImagesPerJob));
+    CHECK(!contract::isValidImageCount(contract::kMaxImagesPerJob + 1));
+    CHECK(contract::canAddImagePixels(0, 3840, 2160));
+    CHECK(!contract::canAddImagePixels(0, 5000, 4000));
+    CHECK(!contract::canAddImagePixels(contract::kMaxImagePixelsPerJob, 1, 1));
+    CHECK(!contract::canAddImagePixels(0, 0, 1));
+
     // Terminal color: only interactive stderr without NO_COLOR.
     CHECK(terminal::colorEnabled(true, nullptr));
     CHECK(!terminal::colorEnabled(false, nullptr));

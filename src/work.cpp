@@ -55,31 +55,33 @@ private:
 };
 
 bool findCallerId(const std::filesystem::path& workspace, const JobId& id,
-                  bool& existing, std::string& error) {
-    // State moves are atomic and only move forward. Scan in lifecycle order
-    // so a job moving during this check is found in its next state.
-    std::error_code ec;
+                  bool& existing, std::string& error, bool retryAfterMiss = false) {
+    // Recovery can move processing back to ready during the pre-publication scan.
     const char* states[] = {contract::kReadyDir, contract::kProcessingDir,
                             contract::kOutputDir, contract::kFailedDir};
-    for (const auto* state : states) {
-        const auto path = workspace / state / id;
-        ec.clear();
-        const auto status = std::filesystem::symlink_status(path, ec);
-        if (!ec && std::filesystem::is_symlink(status)) {
-            error = "Caller job ID path is a symlink";
-            return false;
-        }
-        if (!ec && std::filesystem::is_directory(status)) {
-            existing = true;
-            return true;
-        }
-        if (!ec && std::filesystem::exists(status)) {
-            error = "Caller job ID path is not a job directory";
-            return false;
-        }
-        if (ec && ec != std::errc::no_such_file_or_directory) {
-            error = "Could not inspect caller job ID";
-            return false;
+    const int passes = retryAfterMiss ? 2 : 1;
+    for (int pass = 0; pass < passes; ++pass) {
+        std::error_code ec;
+        for (const auto* state : states) {
+            const auto path = workspace / state / id;
+            ec.clear();
+            const auto status = std::filesystem::symlink_status(path, ec);
+            if (!ec && std::filesystem::is_symlink(status)) {
+                error = "Caller job ID path is a symlink";
+                return false;
+            }
+            if (!ec && std::filesystem::is_directory(status)) {
+                existing = true;
+                return true;
+            }
+            if (!ec && std::filesystem::exists(status)) {
+                error = "Caller job ID path is not a job directory";
+                return false;
+            }
+            if (ec && ec != std::errc::no_such_file_or_directory) {
+                error = "Could not inspect caller job ID";
+                return false;
+            }
         }
     }
     return true;
@@ -254,6 +256,10 @@ SubmitResult Work::submit(const std::string& prompt, JobType type, const std::ve
     }
 
     if (!imagePaths.empty()) {
+        if (!contract::isValidImageCount(imagePaths.size())) {
+            return {false, "", SubmissionError::InvalidSize, "Too many images (maximum " +
+                std::to_string(contract::kMaxImagesPerJob) + ")"};
+        }
         for (const auto& path : imagePaths) {
             std::string error;
             SubmissionError code = SubmissionError::None;
@@ -316,7 +322,7 @@ SubmitResult Work::submit(const std::string& prompt, JobType type, const std::ve
         bool existing = false;
         std::string error;
         if (!lockCallerIdPublication(workspace_, callerIdLock, error) ||
-            !findCallerId(workspace_, jobId, existing, error)) {
+            !findCallerId(workspace_, jobId, existing, error, true)) {
             cleanupFailedJob(stagingId);
             return {false, "", SubmissionError::IoError, error};
         }
@@ -410,7 +416,7 @@ SubmitResult Work::submitAudio(const std::string& prompt, const std::vector<std:
         bool existing = false;
         std::string error;
         if (!lockCallerIdPublication(workspace_, callerIdLock, error) ||
-            !findCallerId(workspace_, jobId, existing, error)) {
+            !findCallerId(workspace_, jobId, existing, error, true)) {
             cleanupFailedJob(stagingId);
             return {false, "", SubmissionError::IoError, error};
         }
