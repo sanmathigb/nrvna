@@ -59,7 +59,8 @@ int main() {
     CHECK(!contract::isValidImageCount(contract::kMaxImagesPerJob + 1));
     CHECK(contract::canAddImagePixels(0, 3840, 2160));
     CHECK(!contract::canAddImagePixels(0, 5000, 4000));
-    CHECK(!contract::canAddImagePixels(contract::kMaxImagePixelsPerJob, 1, 1));
+    CHECK(!contract::canAddImagePixels(contract::kDefaultMaxImagePixelsPerJob, 1, 1));
+    CHECK(contract::canAddImagePixels(0, 5000, 4000, 20'000'000));
     CHECK(!contract::canAddImagePixels(0, 0, 1));
 
     // Terminal color: only interactive stderr without NO_COLOR.

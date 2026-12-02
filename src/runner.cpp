@@ -1231,6 +1231,8 @@ std::vector<mtmd_bitmap*> Runner::loadImages(const std::vector<std::filesystem::
     std::uint64_t totalPixels = 0;
     const auto options = mtmd_helper_init_opt_default();
     const auto maxBytes = static_cast<std::uintmax_t>(env_positive_int("NRVNA_MAX_IMAGE_SIZE", 50 * 1024 * 1024));
+    const auto maxPixels = static_cast<std::uint64_t>(env_positive_int(
+        "NRVNA_MAX_IMAGE_PIXELS", static_cast<int>(contract::kDefaultMaxImagePixelsPerJob)));
     for (const auto& path : imagePaths) {
         const int fd = ::open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
         if (fd < 0) {
@@ -1263,7 +1265,7 @@ std::vector<mtmd_bitmap*> Runner::loadImages(const std::vector<std::filesystem::
         mtmd_helper_media_meta media{};
         if (mtmd_helper_get_media_meta(data.data(), data.size(), options, &media) != 0 ||
             media.type != MTMD_HELPER_MEDIA_TYPE_IMAGE ||
-            !contract::canAddImagePixels(totalPixels, media.width, media.height)) {
+            !contract::canAddImagePixels(totalPixels, media.width, media.height, maxPixels)) {
             freeBitmaps(bitmaps);
             return {};
         }
