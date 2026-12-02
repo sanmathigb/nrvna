@@ -128,6 +128,15 @@ if "$bin_dir/nrvnad" clean "$tmp/fifo-lock" >/dev/null 2>&1; then
     echo "maintenance accepted a FIFO lock" >&2; exit 1
 fi
 
+# Status and stop must reject special lifecycle files without blocking.
+mkdir -p "$tmp/fifo-runtime"
+mkfifo "$tmp/fifo-runtime/.nrvnad.pid"
+mkfifo "$tmp/fifo-runtime/.nrvnad.info"
+"$bin_dir/nrvnad" status "$tmp/fifo-runtime" >/dev/null 2>&1 && {
+    echo "status treated FIFO lifecycle files as a running daemon" >&2; exit 1;
+}
+"$bin_dir/nrvnad" stop "$tmp/fifo-runtime" >/dev/null 2>&1 || true
+
 # PID publication replaces the link itself, not its target.
 mkdir -p "$tmp/unsafe-pid"
 echo 'keep this file' > "$tmp/pid-target"

@@ -8,8 +8,11 @@
 #include "nrvna/meta.hpp"
 #include <chrono>
 #include <csignal>
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <sstream>
+#include <memory>
 #include <thread>
 #include <fcntl.h>
 #include <sys/file.h>
@@ -56,8 +59,26 @@ bool lockIsHeld(const std::filesystem::path& ws) {
     return held;
 }
 
+std::string readRegularFile(const std::filesystem::path& path, std::size_t limit) {
+    const int fd = ::open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) return {};
+    std::unique_ptr<FILE, decltype(&std::fclose)> file(::fdopen(fd, "rb"), &std::fclose);
+    if (!file) {
+        (void)::close(fd);
+        return {};
+    }
+    struct stat st{};
+    if (::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size < 0 ||
+        static_cast<std::uintmax_t>(st.st_size) > limit) return {};
+    std::string value(static_cast<std::size_t>(st.st_size) + 1, '\0');
+    const auto bytes = std::fread(value.data(), 1, value.size(), file.get());
+    if (std::ferror(file.get()) || bytes != static_cast<std::size_t>(st.st_size)) return {};
+    value.resize(bytes);
+    return value;
+}
+
 int readPidFile(const std::filesystem::path& ws) {
-    std::ifstream f(ws / kPidFile);
+    std::istringstream f(readRegularFile(ws / kPidFile, 64));
     int pid = 0;
     f >> pid;
     return pid;
@@ -66,7 +87,7 @@ int readPidFile(const std::filesystem::path& ws) {
 // The current holder writes its PID while it holds the lock. This PID is
 // authoritative when .nrvnad.pid is stale.
 int readLockHolderPid(const std::filesystem::path& ws) {
-    std::ifstream f(ws / kLockFile);
+    std::istringstream f(readRegularFile(ws / kLockFile, 64));
     int pid = 0;
     f >> pid;
     return pid;
@@ -95,9 +116,8 @@ bool workspaceOwnedByNrvnad(const std::filesystem::path& ws, int pid) {
 
 // Minimal extraction from .nrvnad.info; tolerant of missing fields.
 void parseInfo(const std::filesystem::path& ws, DaemonInfo& info) {
-    std::ifstream f(ws / kInfoFile);
-    if (!f) return;
-    std::string s((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::string s = readRegularFile(ws / kInfoFile, 1'000'000);
+    if (s.empty()) return;
     auto field = [&s](const char* key) -> std::string {
         auto k = "\"" + std::string(key) + "\":\"";
         auto i = s.find(k);
