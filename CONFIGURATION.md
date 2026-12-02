@@ -97,11 +97,12 @@ Increasing `NRVNA_MAX_CTX` does not carry state between `wrk` submissions.
 | `NRVNA_TTS_PREDICT` | `4096` | Maximum LFM3 speech-generation frames |
 | `NRVNA_TTS_MUTE_MS` | `250` | Silence applied at audio start; `0` disables it |
 | `NRVNA_MAX_IMAGE_SIZE` | `52428800` | Maximum submitted image size in bytes (50 MiB) |
+| `NRVNA_MAX_IMAGE_PIXELS` | `16000000` | Maximum combined decoded image pixels per job |
 | `NRVNA_MAX_AUDIO_SIZE` | `209715200` | Maximum submitted audio size in bytes (200 MiB) |
 | `NRVNA_MAX_PROMPT_SIZE` | `10000000` | Maximum `prompt.txt` size read by the daemon |
 
-Each job can contain at most 32 images and 16 million combined decoded pixels.
-The daemon checks these limits before it decodes image pixels.
+Each job can contain at most 32 images. The daemon checks the pixel limit before
+it decodes image pixels. Concurrent image jobs can multiply memory use.
 
 For vision jobs, `NRVNA_VISION_TEMP` has the highest priority. Otherwise,
 nrvna uses `NRVNA_TEMP`, then the GGUF temperature hint. It uses `0.3` only

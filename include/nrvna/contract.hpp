@@ -43,16 +43,17 @@ inline constexpr const char* kAudioInputDir  = "audio";
 inline constexpr std::uintmax_t kMaxStructuredOutputBytes = 1'000'000;
 inline constexpr std::size_t kMaxMetaBytes = 1'000'000;
 inline constexpr std::size_t kMaxImagesPerJob = 32;
-inline constexpr std::uint64_t kMaxImagePixelsPerJob = 16'000'000;
+inline constexpr std::uint64_t kDefaultMaxImagePixelsPerJob = 16'000'000;
 
 inline bool isValidImageCount(std::size_t count) {
     return count > 0 && count <= kMaxImagesPerJob;
 }
 
-inline bool canAddImagePixels(std::uint64_t current, std::uint32_t width, std::uint32_t height) {
-    if (width == 0 || height == 0 || current > kMaxImagePixelsPerJob) return false;
+inline bool canAddImagePixels(std::uint64_t current, std::uint32_t width, std::uint32_t height,
+                              std::uint64_t limit = kDefaultMaxImagePixelsPerJob) {
+    if (width == 0 || height == 0 || current > limit) return false;
     const auto pixels = static_cast<std::uint64_t>(width) * height;
-    return pixels <= kMaxImagePixelsPerJob - current;
+    return pixels <= limit - current;
 }
 
 // Directory a job in state `s` lives under. Missing has no directory.
