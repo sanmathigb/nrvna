@@ -22,9 +22,13 @@
 #include <thread>
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <fstream>
 #include <limits>
 #include <memory>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace nrvna {
 
@@ -1228,16 +1232,30 @@ std::vector<mtmd_bitmap*> Runner::loadImages(const std::vector<std::filesystem::
     const auto options = mtmd_helper_init_opt_default();
     const auto maxBytes = static_cast<std::uintmax_t>(env_positive_int("NRVNA_MAX_IMAGE_SIZE", 50 * 1024 * 1024));
     for (const auto& path : imagePaths) {
-        std::error_code ec;
-        const auto size = std::filesystem::file_size(path, ec);
-        if (ec || size == 0 || size > maxBytes || size > static_cast<std::uintmax_t>(std::numeric_limits<int>::max())) {
+        const int fd = ::open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        if (fd < 0) {
             freeBitmaps(bitmaps);
             return {};
         }
+        struct stat st{};
+        if (::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 ||
+            static_cast<std::uintmax_t>(st.st_size) > maxBytes ||
+            st.st_size > std::numeric_limits<int>::max()) {
+            (void)::close(fd);
+            freeBitmaps(bitmaps);
+            return {};
+        }
+        FILE* rawFile = ::fdopen(fd, "rb");
+        if (!rawFile) {
+            (void)::close(fd);
+            freeBitmaps(bitmaps);
+            return {};
+        }
+        std::unique_ptr<FILE, decltype(&std::fclose)> file(rawFile, &std::fclose);
 
-        std::vector<unsigned char> data(static_cast<std::size_t>(size));
-        std::ifstream file(path, std::ios::binary);
-        if (!file || !file.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(data.size()))) {
+        std::vector<unsigned char> data(static_cast<std::size_t>(st.st_size));
+        const auto bytesRead = std::fread(data.data(), 1, data.size(), file.get());
+        if (std::ferror(file.get()) || bytesRead != data.size()) {
             freeBitmaps(bitmaps);
             return {};
         }
