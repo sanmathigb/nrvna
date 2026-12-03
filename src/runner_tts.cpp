@@ -678,11 +678,13 @@ TtsResult TtsRunner::run(const std::string& text) {
         // Generate code tokens
         std::vector<llama_token> codes;
         bool decodeFailed = false;
+        bool reachedEnd = false;
 
         for (int i = 0; i < n_predict; ++i) {
             llama_token new_token = llama_sampler_sample(smpl.get(), ctx_ttc.get(), -1);
 
             if (llama_vocab_is_eog(vocab, new_token)) {
+                reachedEnd = true;
                 break;
             }
 
@@ -701,6 +703,9 @@ TtsResult TtsRunner::run(const std::string& text) {
 
         if (decodeFailed) {
             return {false, {}, 24000, "Failed to decode generated TTS token"};
+        }
+        if (!reachedEnd) {
+            return {false, {}, 24000, "Generation limit reached before end of speech; increase NRVNA_PREDICT or NRVNA_MAX_CTX"};
         }
 
         LOG_INFO("TTS generated " + std::to_string(codes.size()) + " code tokens");
@@ -872,11 +877,17 @@ TtsResult TtsRunner::runLfm3Audio(const std::string& text) {
             if (gen.step_gen(sampled, h_state, &next_state, &stop) != 0) {
                 return {false, {}, 24000, "LFM3 TTS generation failed"};
             }
-            if (!next_state) break;
+            if (stop) break;
+            if (!next_state) {
+                return {false, {}, 24000, "LFM3 TTS returned no hidden state before end of speech"};
+            }
             h_state = next_state;
             sampled = llama_sampler_sample(sampler.get(), ctx.get(), -1);
         }
 
+        if (!stop) {
+            return {false, {}, 24000, "Generation limit reached before end of speech; increase NRVNA_TTS_PREDICT"};
+        }
         if (gen.flush() != 0) {
             return {false, {}, 24000, "Failed to flush LFM3 TTS audio"};
         }

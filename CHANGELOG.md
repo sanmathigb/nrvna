@@ -2,12 +2,28 @@
 
 ## 0.2.2
 
-Updates the llama.cpp backend, so the binaries change from 0.2.1.
+Updates the llama.cpp backend, so the binaries change from 0.2.1. Hardens job
+completion, workspace file handling, and bounded image input.
 
 - Update llama.cpp for Inkling 2 support. Parse its structured chat output so
   saved results contain answer text, not reasoning or control markers.
 - Add `NRVNA_REASONING_EFFORT` for templates that accept that setting. An
   explicit value overrides `NRVNA_THINKING=0`.
+- Fail jobs when generation reaches its token limit before the model signals
+  completion. Preserve any partial response with the failure.
+- Reject unsupported numeric JSON Schema bounds at submission. Fail invalid or
+  oversized jobs visibly instead of leaving them out of the queue.
+- Reject unsafe lifecycle and metadata files. Keep job status readable while
+  recovery moves jobs back to the ready queue.
+- Bound the number, file size, and total pixels of images in each job. Read and
+  decode each image from the same checked file contents.
+- Include model, projector, and vocoder file names in completion metadata and
+  `flw --json`. Do not store their full paths.
+- Reduce repeated history scans while waiting for tagged jobs.
+
+Known limitation: real-model coverage remains limited across speech, vision,
+hardware, and operating systems. Run the optional backend smoke check with
+compatible local models before relying on a model and modality.
 
 ## 0.2.1 (2026-11-25)
 

@@ -283,6 +283,16 @@ you change code:
   authoritative contracts.
 - Do not edit `third_party/llama.cpp` casually. Commit backend updates as reviewed
   submodule changes.
+- For additions and refactors, read `.agents/skills/principle-subtract-before-you-add/SKILL.md`
+  first. Remove unnecessary complexity before adding to the design.
+- When a requirement bends an existing design, also read
+  `.agents/skills/principle-redesign-from-first-principles/SKILL.md`. Redesign the
+  affected path, then land the smallest safe steps.
+- Read `.agents/skills/principle-attack-the-premise/SKILL.md` only after two fixes
+  based on the same premise fail the same gate. State and test that premise before
+  writing another fix that assumes it.
+- Name the concrete decision each principle changed. Do not invoke a principle
+  as a checklist item when its trigger does not apply.
 - Keep stdout machine-readable. Put logs and diagnostics on stderr.
 - Before you commit, build and test:
 

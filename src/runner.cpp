@@ -5,6 +5,7 @@
  */
 
 #include "nrvna/runner.hpp"
+#include "nrvna/contract.hpp"
 #include "nrvna/logger.hpp"
 #include "llama_util.hpp"
 #include "chat.h"
@@ -21,9 +22,13 @@
 #include <thread>
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <fstream>
 #include <limits>
 #include <memory>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace nrvna {
 
@@ -795,10 +800,12 @@ RunResult Runner::runText(const std::string& prompt, const GenerationOptions& op
         std::string output;
         llama_token new_token_id;
         int generated = 0;
+        bool reachedEnd = false;
         for (; generated < config.n_predict; ) {
             new_token_id = llama_sampler_sample(smpl.get(), ctx.get(), -1);
 
             if (llama_vocab_is_eog(vocab, new_token_id)) {
+                reachedEnd = true;
                 break;
             }
 
@@ -818,7 +825,12 @@ RunResult Runner::runText(const std::string& prompt, const GenerationOptions& op
         }
 
         LOG_INFO("Generated " + std::to_string(output.size()) + " bytes");
-        output = detail::extractChatOutput(output, chat);
+        if (!reachedEnd) {
+            return {false, output, "Generation limit reached before end of generation; increase NRVNA_PREDICT or NRVNA_MAX_CTX"};
+        }
+        if (options.grammar.empty()) {
+            output = detail::extractChatOutput(output, chat);
+        }
         if (output.empty()) {
             return {false, "", "Model produced no answer text; increase NRVNA_PREDICT or adjust its chat template"};
         }
@@ -932,11 +944,13 @@ RunResult Runner::runVision(const std::string& prompt, const std::vector<std::fi
         LlamaBatchOwner batchOwner(1);
         llama_batch& batch = batchOwner.value;
         std::string generationError;
+        bool reachedEnd = false;
 
         for (int i = 0; i < config.n_predict; ++i) {
             new_token_id = llama_sampler_sample(smpl.get(), ctx.get(), -1);
 
             if (llama_vocab_is_eog(vocab, new_token_id)) {
+                reachedEnd = true;
                 break;
             }
 
@@ -966,7 +980,12 @@ RunResult Runner::runVision(const std::string& prompt, const std::vector<std::fi
         }
 
         LOG_INFO("Generated " + std::to_string(output.size()) + " bytes before strip");
-        output = detail::extractChatOutput(output, chat);
+        if (!reachedEnd) {
+            return {false, output, "Generation limit reached before end of generation; increase NRVNA_PREDICT or NRVNA_MAX_CTX"};
+        }
+        if (options.grammar.empty()) {
+            output = detail::extractChatOutput(output, chat);
+        }
         if (output.empty()) {
             return {false, "", "Model produced no answer text; increase NRVNA_PREDICT or adjust its chat template"};
         }
@@ -1092,11 +1111,13 @@ RunResult Runner::runStt(const std::string& prompt, const std::vector<std::files
         LlamaBatchOwner batchOwner(1);
         llama_batch& batch = batchOwner.value;
         std::string generationError;
+        bool reachedEnd = false;
 
         for (int i = 0; i < config.n_predict; ++i) {
             llama_token new_token_id = llama_sampler_sample(smpl.get(), ctx.get(), -1);
 
             if (llama_vocab_is_eog(vocab, new_token_id)) {
+                reachedEnd = true;
                 break;
             }
 
@@ -1124,6 +1145,9 @@ RunResult Runner::runStt(const std::string& prompt, const std::vector<std::files
             return {false, "", generationError};
         }
 
+        if (!reachedEnd) {
+            return {false, output, "Generation limit reached before end of transcription; increase NRVNA_STT_PREDICT or NRVNA_MAX_CTX"};
+        }
         output = extractAsrText(output);
         LOG_INFO("STT generated " + std::to_string(output.size()) + " chars");
         if (output.empty()) {
@@ -1204,15 +1228,60 @@ common_chat_params Runner::formatMultimodalPrompt(const std::string& prompt, siz
 }
 
 std::vector<mtmd_bitmap*> Runner::loadImages(const std::vector<std::filesystem::path>& imagePaths) const {
+    if (!contract::isValidImageCount(imagePaths.size())) return {};
+
     std::vector<mtmd_bitmap*> bitmaps;
     bitmaps.reserve(imagePaths.size());
+    std::uint64_t totalPixels = 0;
+    const auto options = mtmd_helper_init_opt_default();
+    const auto maxBytes = static_cast<std::uintmax_t>(env_positive_int("NRVNA_MAX_IMAGE_SIZE", 50 * 1024 * 1024));
+    const auto maxPixels = static_cast<std::uint64_t>(env_positive_int(
+        "NRVNA_MAX_IMAGE_PIXELS", static_cast<int>(contract::kDefaultMaxImagePixelsPerJob)));
     for (const auto& path : imagePaths) {
-        auto res = mtmd_helper_bitmap_init_from_file(mtmd_ctx_, path.c_str(), false,
-                                                   mtmd_helper_init_opt_default());
-        if (!res.bitmap) {
+        const int fd = ::open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        if (fd < 0) {
             freeBitmaps(bitmaps);
             return {};
         }
+        struct stat st{};
+        if (::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 ||
+            static_cast<std::uintmax_t>(st.st_size) > maxBytes ||
+            st.st_size > std::numeric_limits<int>::max()) {
+            (void)::close(fd);
+            freeBitmaps(bitmaps);
+            return {};
+        }
+        FILE* rawFile = ::fdopen(fd, "rb");
+        if (!rawFile) {
+            (void)::close(fd);
+            freeBitmaps(bitmaps);
+            return {};
+        }
+        std::unique_ptr<FILE, decltype(&std::fclose)> file(rawFile, &std::fclose);
+
+        std::vector<unsigned char> data(static_cast<std::size_t>(st.st_size));
+        const auto bytesRead = std::fread(data.data(), 1, data.size(), file.get());
+        if (std::ferror(file.get()) || bytesRead != data.size()) {
+            freeBitmaps(bitmaps);
+            return {};
+        }
+
+        mtmd_helper_media_meta media{};
+        if (mtmd_helper_get_media_meta(data.data(), data.size(), options, &media) != 0 ||
+            media.type != MTMD_HELPER_MEDIA_TYPE_IMAGE ||
+            !contract::canAddImagePixels(totalPixels, media.width, media.height, maxPixels)) {
+            freeBitmaps(bitmaps);
+            return {};
+        }
+        totalPixels += static_cast<std::uint64_t>(media.width) * media.height;
+
+        auto res = mtmd_helper_bitmap_init_from_buf(mtmd_ctx_, data.data(), data.size(), false, options);
+        if (!res.bitmap) {
+            if (res.video_ctx) mtmd_helper_video_free(res.video_ctx);
+            freeBitmaps(bitmaps);
+            return {};
+        }
+        if (res.video_ctx) mtmd_helper_video_free(res.video_ctx);
         bitmaps.push_back(res.bitmap);
     }
     return bitmaps;

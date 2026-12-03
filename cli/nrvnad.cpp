@@ -28,6 +28,7 @@
 #include <unordered_set>
 #include <unistd.h>
 #include <sys/file.h>
+#include <sys/stat.h>
 #include <fcntl.h>
 #include <optional>
 
@@ -44,8 +45,14 @@ class MaintenanceLock {
 public:
     explicit MaintenanceLock(const std::filesystem::path& workspace) {
         auto path = workspace / lifecycle::kLockFile;
-        fd_ = ::open(path.c_str(), O_RDWR | O_CREAT, 0644);
+        fd_ = ::open(path.c_str(), O_RDWR | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0644);
         if (fd_ < 0) return;
+        struct stat st{};
+        if (::fstat(fd_, &st) != 0 || !S_ISREG(st.st_mode)) {
+            (void)::close(fd_);
+            fd_ = -1;
+            return;
+        }
         for (int attempt = 0; attempt < 10; ++attempt) {
             if (::flock(fd_, LOCK_EX | LOCK_NB) == 0) {
                 locked_ = true;
@@ -203,9 +210,15 @@ bool acquireWorkspaceLock(const std::filesystem::path& workspace) {
     }
 
     auto lockPath = workspace / lifecycle::kLockFile;
-    int fd = ::open(lockPath.c_str(), O_RDWR | O_CREAT, 0644);
+    int fd = ::open(lockPath.c_str(), O_RDWR | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0644);
     if (fd < 0) {
         std::cerr << "Error: cannot open workspace lock: " << lockPath << "\n";
+        return false;
+    }
+    struct stat st{};
+    if (::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+        std::cerr << "Error: workspace lock is not a regular file: " << lockPath << "\n";
+        (void)::close(fd);
         return false;
     }
     // Retry briefly: a `nrvnad status` probe holds this lock for microseconds
@@ -220,9 +233,12 @@ bool acquireWorkspaceLock(const std::filesystem::path& workspace) {
         return false;
     }
 
-    (void)::ftruncate(fd, 0);
     std::string pid = std::to_string(getpid()) + "\n";
-    (void)::write(fd, pid.c_str(), pid.size());
+    if (::ftruncate(fd, 0) != 0 || ::write(fd, pid.c_str(), pid.size()) != static_cast<ssize_t>(pid.size())) {
+        std::cerr << "Error: cannot write workspace lock: " << lockPath << "\n";
+        (void)::close(fd);
+        return false;
+    }
     g_workspace_lock_fd = fd;
     return true;
 }
@@ -687,9 +703,24 @@ int main(int argc, char * argv[]) {
     lifecycle::removeRuntimeFiles(std::filesystem::path(workspace));
     std::filesystem::path pidPath = std::filesystem::path(workspace) / lifecycle::kPidFile;
     {
-        std::ofstream pf(pidPath);
-        if (pf) {
-            pf << getpid();
+        std::string temporary = pidPath.string() + ".XXXXXX";
+        const int fd = ::mkstemp(temporary.data());
+        const std::string pid = std::to_string(getpid()) + "\n";
+        bool written = fd >= 0;
+        if (written) {
+            written = ::write(fd, pid.data(), pid.size()) == static_cast<ssize_t>(pid.size());
+            if (::close(fd) != 0) written = false;
+        }
+        std::error_code ec;
+        if (written) {
+            std::filesystem::rename(temporary, pidPath, ec);
+            written = !ec;
+        }
+        if (!written) {
+            std::filesystem::remove(temporary, ec);
+            std::cerr << "Error: cannot publish daemon PID: " << pidPath << "\n";
+            releaseWorkspaceLock();
+            return 1;
         }
     }
 

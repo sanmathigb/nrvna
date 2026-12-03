@@ -74,6 +74,15 @@ struct SetMatch {
     Status status;
 };
 
+bool selectionHit(const JobMeta& meta, const std::string& tag, const std::string& parent) {
+    bool hit = false;
+    if (!tag.empty())
+        hit = std::find(meta.tags.begin(), meta.tags.end(), tag) != meta.tags.end();
+    if (!parent.empty())
+        hit = hit || meta.parent == parent;
+    return hit;
+}
+
 std::vector<SetMatch> selectSet(const std::filesystem::path& ws,
                                 const std::string& tag, const std::string& parent) {
     // Scan upstream states first (queued → running → done → failed): jobs
@@ -89,13 +98,7 @@ std::vector<SetMatch> selectSet(const std::filesystem::path& ws,
             auto id = entry.path().filename().string();
             if (!contract::isValidJobId(id)) continue;
             auto meta = readMetaJson(entry.path());
-            if (!meta) continue;
-            bool hit = false;
-            if (!tag.empty())
-                hit = std::find(meta->tags.begin(), meta->tags.end(), tag) != meta->tags.end();
-            if (!parent.empty())
-                hit = hit || meta->parent == parent;
-            if (hit) found[id] = s;
+            if (meta && selectionHit(*meta, tag, parent)) found[id] = s;
         }
     }
     std::vector<SetMatch> matches;
@@ -125,6 +128,9 @@ int printJobJson(Flow& flow, const std::filesystem::path& wsPath, const Job& job
         }
         if (!meta->submitted_at.empty()) out << ",\"submitted_at\":\"" << escapeJson(meta->submitted_at) << "\"";
         if (!meta->completed_at.empty()) out << ",\"completed_at\":\"" << escapeJson(meta->completed_at) << "\"";
+        if (!meta->model_name.empty()) out << ",\"model_name\":\"" << escapeJson(meta->model_name) << "\"";
+        if (!meta->mmproj_name.empty()) out << ",\"mmproj_name\":\"" << escapeJson(meta->mmproj_name) << "\"";
+        if (!meta->vocoder_name.empty()) out << ",\"vocoder_name\":\"" << escapeJson(meta->vocoder_name) << "\"";
         if (meta->duration_s >= 0.0) out << ",\"duration_s\":" << meta->duration_s;
         if (!meta->parent.empty()) out << ",\"parent\":\"" << escapeJson(meta->parent) << "\"";
         if (!meta->output_format.empty()) out << ",\"output_format\":\"" << escapeJson(meta->output_format) << "\"";
@@ -299,15 +305,37 @@ int main(int argc, char* argv[]) {
         // Scoped wait: block until no queued/running job matches the selection;
         // fail if the set contains failures. Bare -W keeps global-idle semantics.
         if (waitIdle && (!selectTag.empty() || !selectParent.empty())) {
+            // Membership is fixed by immutable meta tags/parent. Resolve the
+            // full set once (the only pass that reads done/failed history),
+            // then each poll refresh just the still-active members by id and
+            // rescan only the active dirs for late arrivals. Avoids re-parsing
+            // the whole terminal history every 500 ms.
+            std::map<JobId, Status> known;
+            auto scan = [&](std::initializer_list<Status> states) {
+                for (Status s : states) {
+                    auto dir = contract::stateDir(wsPath, s);
+                    std::error_code ec;
+                    if (!std::filesystem::exists(dir, ec) || ec) continue;
+                    for (const auto& entry : std::filesystem::directory_iterator(dir)) {
+                        if (!entry.is_directory()) continue;
+                        auto id = entry.path().filename().string();
+                        if (!contract::isValidJobId(id)) continue;
+                        auto meta = readMetaJson(entry.path());
+                        if (meta && selectionHit(*meta, selectTag, selectParent)) known[id] = s;
+                    }
+                }
+            };
+            scan({Status::Queued, Status::Running, Status::Done, Status::Failed});
             while (true) {
-                auto set = selectSet(wsPath, selectTag, selectParent);
                 bool pending = false, failed = false;
-                for (const auto& m : set) {
-                    if (m.status == Status::Queued || m.status == Status::Running) pending = true;
-                    if (m.status == Status::Failed) failed = true;
+                for (auto& [id, s] : known) {
+                    if (s == Status::Queued || s == Status::Running) s = flow.status(id);
+                    if (s == Status::Queued || s == Status::Running) pending = true;
+                    if (s == Status::Failed) failed = true;
                 }
                 if (!pending) return failed ? 1 : 0;
                 std::this_thread::sleep_for(std::chrono::milliseconds(500));
+                scan({Status::Queued, Status::Running});
             }
         }
 

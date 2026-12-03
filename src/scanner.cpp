@@ -105,11 +105,11 @@ bool Scanner::isValidJobDirectory(const std::filesystem::path& dir) const noexce
             LOG_DEBUG("Invalid job directory (cannot stat prompt.txt): " + dir.string());
             return false;
         }
-        const auto maxPromptBytes = static_cast<std::uintmax_t>(env_positive_int("NRVNA_MAX_PROMPT_SIZE", 10'000'000));
-        if (promptBytes > maxPromptBytes) {
-            LOG_DEBUG("Invalid job directory (prompt.txt too large): " + dir.string());
-            return false;
-        }
+        // An oversize prompt is a job to fail, not to hide: the processor
+        // rejects it (readPrompt) and moves it to failed/ with an error.
+        // Rejecting it here would strand it in ready/ forever, invisible to
+        // counts and drain. Only structural problems (symlink/FIFO/missing)
+        // disqualify a directory from being a job.
 
         // Prompt file must not be empty, except for media-backed jobs that have
         // a useful default prompt at execution time.

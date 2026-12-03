@@ -12,6 +12,11 @@
 #include <ctime>
 #include <fstream>
 #include <limits>
+#include <memory>
+#include <cstdio>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <nlohmann/json.hpp>
 
 namespace nrvna {
@@ -95,6 +100,12 @@ bool writeMetaJson(const std::filesystem::path& dir, const JobMeta& meta) {
             document["artifacts"] = meta.artifacts;
             document["status"] = meta.status;
         }
+        if (!meta.model_name.empty()) document["model_name"] = meta.model_name;
+        if (!meta.mmproj_name.empty()) document["mmproj_name"] = meta.mmproj_name;
+        if (!meta.vocoder_name.empty()) document["vocoder_name"] = meta.vocoder_name;
+
+        const auto content = document.dump(2) + '\n';
+        if (content.size() > contract::kMaxMetaBytes) return false;
 
         auto tmpPath = dir / (std::string(contract::kMetaFile) + ".tmp");
         auto finalPath = dir / contract::kMetaFile;
@@ -102,7 +113,7 @@ bool writeMetaJson(const std::filesystem::path& dir, const JobMeta& meta) {
         {
             std::ofstream file(tmpPath, std::ios::binary);
             if (!file) return false;
-            file << document.dump(2) << '\n';
+            file << content;
             file.flush();
             if (!file.good()) return false;
         }
@@ -117,12 +128,22 @@ bool writeMetaJson(const std::filesystem::path& dir, const JobMeta& meta) {
 std::optional<JobMeta> readMetaJson(const std::filesystem::path& dir) {
     try {
         auto metaPath = dir / contract::kMetaFile;
-        if (!std::filesystem::exists(metaPath)) return std::nullopt;
-
-        std::ifstream file(metaPath, std::ios::binary);
-        if (!file) return std::nullopt;
-
-        auto document = nlohmann::json::parse(file);
+        // Check the opened file, so a path swap cannot bypass the type guard.
+        const int fd = ::open(metaPath.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+        if (fd < 0) return std::nullopt;
+        std::unique_ptr<FILE, decltype(&std::fclose)> file(::fdopen(fd, "rb"), &std::fclose);
+        if (!file) {
+            (void)::close(fd);
+            return std::nullopt;
+        }
+        struct stat st{};
+        if (::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size < 0 ||
+            static_cast<std::uintmax_t>(st.st_size) > contract::kMaxMetaBytes) return std::nullopt;
+        std::string content(static_cast<std::size_t>(st.st_size) + 1, '\0');
+        const auto bytes = std::fread(content.data(), 1, content.size(), file.get());
+        if (std::ferror(file.get()) || bytes != static_cast<std::size_t>(st.st_size)) return std::nullopt;
+        content.resize(bytes);
+        auto document = nlohmann::json::parse(content);
         if (!document.is_object()) return std::nullopt;
         if (!document.contains("submitted_at") ||
             !document["submitted_at"].is_string() ||
@@ -166,6 +187,9 @@ std::optional<JobMeta> readMetaJson(const std::filesystem::path& dir) {
             !readStrings("input_paths", meta.input_paths) ||
             !readString("output_format", meta.output_format) ||
             !readString("completed_at", meta.completed_at) ||
+            !readString("model_name", meta.model_name) ||
+            !readString("mmproj_name", meta.mmproj_name) ||
+            !readString("vocoder_name", meta.vocoder_name) ||
             !readStrings("artifacts", meta.artifacts) ||
             !readString("status", meta.status)) {
             return std::nullopt;

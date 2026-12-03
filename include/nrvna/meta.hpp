@@ -29,6 +29,9 @@ struct JobMeta {
     double duration_s = -1.0;   // negative = not yet completed
     std::vector<std::string> artifacts;
     std::string status;         // contract::toString(Status::Done|Failed)
+    std::string model_name;
+    std::string mmproj_name;
+    std::string vocoder_name;
 };
 
 bool writeMetaJson(const std::filesystem::path& dir, const JobMeta& meta);
