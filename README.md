@@ -124,7 +124,8 @@ Pick a mode for the work:
   over Tailscale. nrvna exposes no port, so the only remote path is your own SSH.
 
 Because it is CLI commands over a file contract, anything that runs a command or
-reads a file can build on it, in any language, with no SDK or API:
+reads a file can build on it, in any language, with no SDK or network API. The
+commands and workspace files are the integration API:
 
 - **Apps** - wrap the commands in a product. The app owns the experience; nrvna
   owns the durable work.

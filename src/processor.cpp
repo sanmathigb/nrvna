@@ -64,7 +64,10 @@ std::string timestamp() {
 void writeCompletionMeta(const std::filesystem::path& jobPath,
                          double elapsed_s,
                          const std::vector<std::string>& artifacts,
-                         const std::string& status) {
+                         const std::string& status,
+                         const std::string& modelPath,
+                         const std::string& mmprojPath,
+                         const std::string& vocoderPath) {
     auto parsed = nrvna::readMetaJson(jobPath);
     if (!parsed) {
         LOG_WARN("Missing or invalid job metadata at completion: " + jobPath.string());
@@ -80,6 +83,9 @@ void writeCompletionMeta(const std::filesystem::path& jobPath,
     meta.duration_s = elapsed_s;
     meta.artifacts = artifacts;
     meta.status = status;
+    meta.model_name = std::filesystem::path(modelPath).filename().string();
+    meta.mmproj_name = std::filesystem::path(mmprojPath).filename().string();
+    meta.vocoder_name = std::filesystem::path(vocoderPath).filename().string();
     if (!nrvna::writeMetaJson(jobPath, meta)) {
         LOG_ERROR("Failed to write completion metadata: " + jobPath.string());
     }
@@ -111,13 +117,6 @@ void printJobStatus(const nrvna::JobId& id, const std::string& status, double el
     std::cerr << "\n" << std::flush;
 }
 
-void completeJob(const std::filesystem::path& jobPath,
-                 double elapsed,
-                 const std::vector<std::string>& artifacts,
-                 const std::string& status) {
-    writeCompletionMeta(jobPath, elapsed, artifacts, status);
-}
-
 }
 
 namespace nrvna {
@@ -125,6 +124,12 @@ namespace nrvna {
 Processor::Processor(const std::filesystem::path& workspace, const std::string& modelPath, const std::string& mmprojPath, const std::string& vocoderPath)
     : workspace_(workspace), modelPath_(modelPath), mmprojPath_(mmprojPath), vocoderPath_(vocoderPath) {
     LOG_DEBUG("Processor created for workspace: " + workspace_.string() + " with model: " + modelPath_);
+}
+
+void Processor::completeJob(const std::filesystem::path& jobPath, double elapsed,
+                            const std::vector<std::string>& artifacts,
+                            const std::string& status) {
+    writeCompletionMeta(jobPath, elapsed, artifacts, status, modelPath_, mmprojPath_, vocoderPath_);
 }
 
 ProcessResult Processor::process(const JobId& jobId, int workerId) noexcept {

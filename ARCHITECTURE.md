@@ -9,6 +9,10 @@ the model inference.
 ## Directory Structure
 
 The state directories and artifact names are the public job layout.
+The CLI and this layout are the integration API. During the developer preview,
+they may change between releases; record contract changes in release notes.
+Metadata may gain optional fields. Readers should ignore unknown fields and
+tolerate missing optional fields.
 
 ```
 WORKSPACE/
@@ -247,6 +251,10 @@ progress. Rebuild job status and input mappings from `flw` and job metadata
 after restart when the workspace has the required fields. Save only application
 state that the job metadata does not contain. Use `nrvnad status` for daemon
 state; do not read daemon lifecycle files directly.
+
+Completion metadata records the configured model, projector, and vocoder file
+names. These names identify files, not their content revisions. Apps that need
+exact model provenance must record their own model fingerprints.
 
 Submission returns a job ID before inference completes. A frontend should save
 that ID and let the user continue. It may wait when that is the intended task,

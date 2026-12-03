@@ -166,6 +166,7 @@ queued_rc=0
 embed_id="00001781482179019398_4090_000002"
 mkdir -p "$tmp/output/$embed_id"
 printf '{"dim":1,"vector":[0.5]}\n' > "$tmp/output/$embed_id/embedding.json"
+printf '{"submitted_at":"2026-01-01T00:00:00.000000Z","mode":"embed","status":"done","model_name":"embed.gguf"}\n' > "$tmp/output/$embed_id/meta.json"
 json="$("$bin_dir/flw" "$tmp" "$embed_id" --json)"
 case "$json" in
     *'"artifact_kind":"embedding"'*) ;;
@@ -174,6 +175,10 @@ esac
 case "$json" in
     *'"artifact_path":"'*embedding.json'"'*) ;;
     *) echo "embedding artifact_path missing: $json" >&2; exit 1 ;;
+esac
+case "$json" in
+    *'"model_name":"embed.gguf"'*) ;;
+    *) echo "model_name missing from job JSON: $json" >&2; exit 1 ;;
 esac
 
 # Priority: result.txt beats transcript.txt in the same job dir
