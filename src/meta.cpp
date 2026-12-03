@@ -100,6 +100,9 @@ bool writeMetaJson(const std::filesystem::path& dir, const JobMeta& meta) {
             document["artifacts"] = meta.artifacts;
             document["status"] = meta.status;
         }
+        if (!meta.model_name.empty()) document["model_name"] = meta.model_name;
+        if (!meta.mmproj_name.empty()) document["mmproj_name"] = meta.mmproj_name;
+        if (!meta.vocoder_name.empty()) document["vocoder_name"] = meta.vocoder_name;
 
         const auto content = document.dump(2) + '\n';
         if (content.size() > contract::kMaxMetaBytes) return false;
@@ -184,6 +187,9 @@ std::optional<JobMeta> readMetaJson(const std::filesystem::path& dir) {
             !readStrings("input_paths", meta.input_paths) ||
             !readString("output_format", meta.output_format) ||
             !readString("completed_at", meta.completed_at) ||
+            !readString("model_name", meta.model_name) ||
+            !readString("mmproj_name", meta.mmproj_name) ||
+            !readString("vocoder_name", meta.vocoder_name) ||
             !readStrings("artifacts", meta.artifacts) ||
             !readString("status", meta.status)) {
             return std::nullopt;

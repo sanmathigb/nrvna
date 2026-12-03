@@ -64,6 +64,8 @@ private:
     std::unordered_map<int, std::unique_ptr<TtsRunner>> ttsRunners_;
     std::mutex ttsRunnersMutex_;
     
+    void completeJob(const std::filesystem::path& jobPath, double elapsed,
+                     const std::vector<std::string>& artifacts, const std::string& status);
     [[nodiscard]] bool moveReadyToProcessing(const JobId& jobId) noexcept;
     [[nodiscard]] bool finalizeSuccess(const JobId& jobId, const std::string& result) noexcept;
     [[nodiscard]] bool finalizeFailure(const JobId& jobId, const std::string& error,

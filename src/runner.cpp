@@ -828,7 +828,9 @@ RunResult Runner::runText(const std::string& prompt, const GenerationOptions& op
         if (!reachedEnd) {
             return {false, output, "Generation limit reached before end of generation; increase NRVNA_PREDICT or NRVNA_MAX_CTX"};
         }
-        output = detail::extractChatOutput(output, chat);
+        if (options.grammar.empty()) {
+            output = detail::extractChatOutput(output, chat);
+        }
         if (output.empty()) {
             return {false, "", "Model produced no answer text; increase NRVNA_PREDICT or adjust its chat template"};
         }
@@ -981,7 +983,9 @@ RunResult Runner::runVision(const std::string& prompt, const std::vector<std::fi
         if (!reachedEnd) {
             return {false, output, "Generation limit reached before end of generation; increase NRVNA_PREDICT or NRVNA_MAX_CTX"};
         }
-        output = detail::extractChatOutput(output, chat);
+        if (options.grammar.empty()) {
+            output = detail::extractChatOutput(output, chat);
+        }
         if (output.empty()) {
             return {false, "", "Model produced no answer text; increase NRVNA_PREDICT or adjust its chat template"};
         }

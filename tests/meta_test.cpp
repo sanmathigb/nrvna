@@ -42,6 +42,9 @@ int main() {
     in.duration_s = 1.234;
     in.artifacts = {"result.txt"};
     in.status = "done";
+    in.model_name = "text.gguf";
+    in.mmproj_name = "mmproj.gguf";
+    in.vocoder_name = "vocoder.gguf";
 
     if (!writeMetaJson(dir, in)) return 1;
     auto out = readMetaJson(dir);
@@ -50,7 +53,9 @@ int main() {
         out->output_format != in.output_format ||
         out->recovery_attempts != in.recovery_attempts ||
         out->completed_at != in.completed_at || out->duration_s != 1.23 ||
-        out->artifacts != in.artifacts || out->status != in.status) return 2;
+        out->artifacts != in.artifacts || out->status != in.status ||
+        out->model_name != in.model_name || out->mmproj_name != in.mmproj_name ||
+        out->vocoder_name != in.vocoder_name) return 2;
 
     JobMeta minimal;
     minimal.submitted_at = in.submitted_at;

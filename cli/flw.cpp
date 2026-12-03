@@ -128,6 +128,9 @@ int printJobJson(Flow& flow, const std::filesystem::path& wsPath, const Job& job
         }
         if (!meta->submitted_at.empty()) out << ",\"submitted_at\":\"" << escapeJson(meta->submitted_at) << "\"";
         if (!meta->completed_at.empty()) out << ",\"completed_at\":\"" << escapeJson(meta->completed_at) << "\"";
+        if (!meta->model_name.empty()) out << ",\"model_name\":\"" << escapeJson(meta->model_name) << "\"";
+        if (!meta->mmproj_name.empty()) out << ",\"mmproj_name\":\"" << escapeJson(meta->mmproj_name) << "\"";
+        if (!meta->vocoder_name.empty()) out << ",\"vocoder_name\":\"" << escapeJson(meta->vocoder_name) << "\"";
         if (meta->duration_s >= 0.0) out << ",\"duration_s\":" << meta->duration_s;
         if (!meta->parent.empty()) out << ",\"parent\":\"" << escapeJson(meta->parent) << "\"";
         if (!meta->output_format.empty()) out << ",\"output_format\":\"" << escapeJson(meta->output_format) << "\"";
