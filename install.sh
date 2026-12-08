@@ -48,7 +48,7 @@ for bin in nrvnad wrk flw; do
 done
 
 mkdir -p "$doc_dir"
-for doc in README.md INSTALL.md AGENTS.md CONTEXT.md ADVANCED.md CONFIGURATION.md ARCHITECTURE.md CHANGELOG.md SECURITY.md CONTRIBUTING.md LICENSE LICENSE-llama.cpp; do
+for doc in README.md INSTALL.md AGENTS.md CONTEXT.md ADVANCED.md CONFIGURATION.md ARCHITECTURE.md llms.txt CHANGELOG.md SECURITY.md CONTRIBUTING.md LICENSE LICENSE-llama.cpp; do
   if [ -f "$tmpdir/$kit/$doc" ]; then
     install -m 644 "$tmpdir/$kit/$doc" "$doc_dir/$doc"
   fi

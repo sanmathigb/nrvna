@@ -13,7 +13,7 @@ case "$(uname -sm)" in
 esac
 mkdir -p "$tmp/release/$kit/bin" "$tmp/release/$kit/docs" "$tmp/release/$kit/skills"
 cp "$bin_dir/wrk" "$bin_dir/nrvnad" "$bin_dir/flw" "$tmp/release/$kit/bin/"
-cp "$source_dir/AGENTS.md" "$source_dir/INSTALL.md" "$tmp/release/$kit/"
+cp "$source_dir/AGENTS.md" "$source_dir/INSTALL.md" "$source_dir/llms.txt" "$tmp/release/$kit/"
 cp "$source_dir/docs/how-it-works.md" "$tmp/release/$kit/docs/"
 cp -R "$source_dir/skills/nrvna" "$tmp/release/$kit/skills/"
 tar -C "$tmp/release" -czf "$tmp/release/$kit.tar.gz" "$kit"
@@ -25,6 +25,7 @@ for command in wrk nrvnad flw; do
   "$tmp/install/bin/$command" --version
 done
 cmp "$source_dir/AGENTS.md" "$tmp/install/share/nrvna/AGENTS.md"
+cmp "$source_dir/llms.txt" "$tmp/install/share/nrvna/llms.txt"
 test -f "$tmp/install/share/nrvna/docs/how-it-works.md"
 test -f "$tmp/install/share/nrvna/skills/nrvna/SKILL.md"
 grep -q 'AGENTS.md' "$tmp/install.log"
