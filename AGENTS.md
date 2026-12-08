@@ -78,9 +78,10 @@ First, check for the commands and read their output:
 wrk --version; nrvnad --version; flw --version
 ```
 
-If they are missing, install a complete release. Read the installed guide before
-you run its examples. Docs on `main` can describe newer commands, so do not run a
-newer example against an older binary.
+If they are missing, install a complete release only when the user's task
+includes setup. Otherwise stop and tell the user what is missing. Read the
+installed guide before you run its examples. Docs on `main` can describe newer
+commands, so do not run a newer example against an older binary.
 
 ```sh
 curl -fsSL https://github.com/sanmathigb/nrvna/raw/main/install.sh | sh
