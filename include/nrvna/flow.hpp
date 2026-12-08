@@ -50,7 +50,6 @@ public:
 private:
     std::filesystem::path workspace_;
 
-    [[nodiscard]] std::string readResultContent(const JobId& id) const;
 };
 
 }

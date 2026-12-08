@@ -42,6 +42,9 @@ inline constexpr const char* kImagesDir      = "images";
 inline constexpr const char* kAudioInputDir  = "audio";
 inline constexpr std::uintmax_t kMaxStructuredOutputBytes = 1'000'000;
 inline constexpr std::size_t kMaxMetaBytes = 1'000'000;
+// Hard ceiling for one artifact read back from a job directory. A larger file
+// is refused instead of loaded whole.
+inline constexpr std::uintmax_t kMaxArtifactBytes = 256ull * 1024 * 1024;
 inline constexpr std::size_t kMaxImagesPerJob = 32;
 inline constexpr std::uint64_t kDefaultMaxImagePixelsPerJob = 16'000'000;
 
@@ -159,6 +162,14 @@ inline const char* toString(ArtifactKind k) {
 }
 
 inline std::optional<Artifact> findOutputArtifact(const std::filesystem::path& jobDir) {
+    // A symlinked job directory or artifact is not this workspace's own file.
+    // symlink_status() reports the link itself, so both checks refuse one.
+    std::error_code ec;
+    const auto dirStatus = std::filesystem::symlink_status(jobDir, ec);
+    if (ec || std::filesystem::is_symlink(dirStatus) || !std::filesystem::is_directory(dirStatus)) {
+        return std::nullopt;
+    }
+
     const std::pair<ArtifactKind, const char*> priority[] = {
         {ArtifactKind::Result,     kResultFile},
         {ArtifactKind::Transcript, kTranscriptFile},
@@ -167,8 +178,9 @@ inline std::optional<Artifact> findOutputArtifact(const std::filesystem::path& j
     };
     for (const auto& [kind, name] : priority) {
         auto p = jobDir / name;
-        std::error_code ec;
-        if (std::filesystem::exists(p, ec) && !ec) return Artifact{kind, p};
+        ec.clear();
+        const auto st = std::filesystem::symlink_status(p, ec);
+        if (!ec && std::filesystem::is_regular_file(st)) return Artifact{kind, p};
     }
     return std::nullopt;
 }
