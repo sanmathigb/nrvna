@@ -15,7 +15,10 @@ export PATH="$HOME/.local/bin:$PATH"
 ```
 
 The installer does not download a model. It installs matching guides under
-`$HOME/.local/share/nrvna` and prints their location.
+`$HOME/.local/share/nrvna` and prints their location. The installed guides are
+`AGENTS.md` for an agent, `INSTALL.md` for setup, `llms.txt` for a short
+contract summary, `docs/` for reference, and `skills/nrvna` for the agent
+skill.
 
 For an isolated installation, download the script and choose a directory:
 

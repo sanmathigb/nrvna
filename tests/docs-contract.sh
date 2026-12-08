@@ -55,14 +55,14 @@ is_declared() {
     printf '%s\n' "$declared" | grep -qxF -- "$1"
 }
 
-# Files the caller supplies from outside a workspace. They are not part of the
-# job contract, so the contract cannot declare them.
-caller_owned=" notes.txt tokenizer_config.json generation_config.json "
+# Names outside the job contract: files the caller supplies, model files, and
+# this guide's own name. The contract cannot declare them.
+outside_contract=" notes.txt tokenizer_config.json generation_config.json llms.txt "
 
 for doc in $docs; do
     [ -f "$doc" ] || continue
     for name in $(grep -ohE '[a-z0-9_-]+\.(txt|json|wav|gbnf)' "$doc" | sort -u); do
-        case "$caller_owned" in
+        case "$outside_contract" in
             *" $name "*) continue ;;
         esac
         if ! is_declared "$name"; then

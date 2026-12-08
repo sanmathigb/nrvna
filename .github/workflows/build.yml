@@ -61,7 +61,7 @@ jobs:
           mkdir -p "dist/$kit/bin"
           cp build/nrvnad build/wrk build/flw "dist/$kit/bin/"
           cp README.md INSTALL.md AGENTS.md CONTEXT.md ADVANCED.md \
-            CONFIGURATION.md ARCHITECTURE.md \
+            CONFIGURATION.md ARCHITECTURE.md llms.txt \
             CHANGELOG.md SECURITY.md CONTRIBUTING.md LICENSE install.sh "dist/$kit/"
           mkdir -p "dist/$kit/docs" "dist/$kit/skills"
           cp docs/README.md docs/how-it-works.md docs/why.md "dist/$kit/docs/"
@@ -78,6 +78,7 @@ jobs:
           test -f "dist/smoke/$kit/README.md"
           test -f "dist/smoke/$kit/INSTALL.md"
           test -f "dist/smoke/$kit/AGENTS.md"
+          test -f "dist/smoke/$kit/llms.txt"
           test -f "dist/smoke/$kit/CONFIGURATION.md"
           test -f "dist/smoke/$kit/docs/README.md"
           test -f "dist/smoke/$kit/docs/how-it-works.md"
