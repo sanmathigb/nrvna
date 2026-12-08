@@ -47,12 +47,6 @@ void printUsage() {
     std::cout << "  With -w, provide a job ID as an argument or through stdin.\n";
 }
 
-std::string readFileRaw(const std::filesystem::path& path) {
-    std::ifstream file(path, std::ios::binary);
-    return std::string((std::istreambuf_iterator<char>(file)),
-                       std::istreambuf_iterator<char>());
-}
-
 const char* statusToString(Status status) {
     switch (status) {
         case Status::Queued: return "QUEUED";
@@ -168,8 +162,9 @@ int printJobJson(Flow& flow, const std::filesystem::path& wsPath, const Job& job
                     break;
                 case contract::ArtifactKind::Embedding: {
                     // Compact: embedding.json is pretty-printed on disk, but
-                    // NDJSON requires one object per line.
-                    auto raw = readFileRaw(artifact->path);
+                    // NDJSON requires one object per line. Flow read the bytes
+                    // through the no-follow job-directory path.
+                    auto raw = job.content;
                     raw.erase(std::remove(raw.begin(), raw.end(), '\n'), raw.end());
                     out << ",\"embedding\":" << raw;
                     break;

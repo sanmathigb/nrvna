@@ -192,6 +192,40 @@ case "$json" in
     *) echo "artifact priority broken: $json" >&2; exit 1 ;;
 esac
 
+# A symlinked artifact or job directory is not this workspace's own file.
+sym_target="$tmp/outside-secret.txt"
+printf 'outside secret\n' > "$sym_target"
+sym_id="00001781482179019404_4090_000008"
+mkdir -p "$tmp/output/$sym_id"
+ln -s "$sym_target" "$tmp/output/$sym_id/result.txt"
+if "$bin_dir/flw" "$tmp" "$sym_id" >"$tmp/sym.out" 2>/dev/null; then
+    echo "flw read a symlinked result artifact" >&2; exit 1
+fi
+if grep -q 'outside secret' "$tmp/sym.out"; then
+    echo "flw printed bytes from a symlinked result artifact" >&2; exit 1
+fi
+dir_id="00001781482179019405_4090_000009"
+ln -s "$tmp/output/$embed_id" "$tmp/output/$dir_id"
+if "$bin_dir/flw" "$tmp" "$dir_id" >/dev/null 2>&1; then
+    echo "flw read a symlinked job directory" >&2; exit 1
+fi
+
+# A symlinked state directory is not a job location either.
+linked_ws="$tmp/linked-state-ws"
+state_id="00001781482179019406_4090_000010"
+mkdir -p "$linked_ws/real-output/$state_id" "$linked_ws/input/ready"
+printf 'hidden\n' > "$linked_ws/real-output/$state_id/result.txt"
+printf '{"submitted_at":"t","mode":"text"}\n' > "$linked_ws/real-output/$state_id/meta.json"
+ln -s real-output "$linked_ws/output"
+if "$bin_dir/flw" "$linked_ws" "$state_id" >/dev/null 2>&1; then
+    echo "flw read a job through a symlinked state directory" >&2; exit 1
+fi
+counts="$("$bin_dir/flw" "$linked_ws" --json)"
+case "$counts" in
+    *'"done":0'*) ;;
+    *) echo "symlinked state directory counted as done: $counts" >&2; exit 1 ;;
+esac
+
 # ── flw sets: --tag selection, NDJSON, --children ────────────────────────
 tag_a="00001781482179019400_4090_000004"
 tag_b="00001781482179019401_4090_000005"

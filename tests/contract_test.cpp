@@ -94,6 +94,26 @@ int main() {
         CHECK(a && a->kind == contract::ArtifactKind::Result);
         CHECK(std::string(contract::toString(a->kind)) == "result");
 
+        // A symlinked artifact or job directory is not an artifact. Every path
+        // lives under tmp, so the test cannot touch another process's files.
+        auto plainJob = tmp / "plain-job";
+        fs::create_directories(plainJob);
+        std::ofstream(plainJob / contract::kResultFile) << "x";
+        auto outside = tmp / "outside.bin";
+        std::ofstream(outside) << "outside";
+        std::error_code ec;
+        auto symDir = tmp / "sym-artifact-job";
+        fs::create_directories(symDir);
+        fs::create_symlink(outside, symDir / contract::kResultFile, ec);
+        CHECK(!ec);
+        CHECK(!contract::findOutputArtifact(symDir).has_value());
+
+        auto linkedDir = tmp / "linked-job";
+        fs::create_directory_symlink(plainJob, linkedDir, ec);
+        CHECK(!ec);
+        CHECK(contract::findOutputArtifact(plainJob).has_value());
+        CHECK(!contract::findOutputArtifact(linkedDir).has_value());
+
         fs::remove_all(tmp);
     }
 
