@@ -148,8 +148,11 @@ These limits keep the description accurate.
 
 - **Not a server.** There is no port and no HTTP API. The caller starts a
   process and reads a file.
-- **Not a queue product.** nrvna does not set priority, order jobs, retry a
-  failed job, or limit the queue. The caller does that with files and commands.
+- **Not a queue product.** nrvna does not set priority, order jobs, or apply a
+  configured queue limit. Storage capacity is still a physical limit. It does
+  not retry a job that failed. A job left in `processing/` after a process
+  crash is different: a new daemon recovers it and runs it again. The caller
+  decides what to do with a failure, using files and commands.
 - **Not a cache.** A job ID is a name, not a content hash of the input. Two
   callers that want one result from one input must agree on the ID.
 - **Not a context store.** Each job starts fresh. A recovered job starts again

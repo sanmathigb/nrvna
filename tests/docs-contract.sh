@@ -10,10 +10,20 @@ cd "$(dirname "$0")/.."
 docs="README.md AGENTS.md ADVANCED.md CONFIGURATION.md INSTALL.md llms.txt
 docs/README.md docs/how-it-works.md docs/why.md"
 
-help_all="$("$bin_dir/wrk" --help; "$bin_dir/nrvnad" --help; "$bin_dir/flw" --help)"
+# One flag per line. A guide flag must equal one of these tokens in full, so a
+# typo cannot pass inside a longer option such as --wait-idle.
+help_flags="$(
+    {
+        "$bin_dir/wrk" --help
+        "$bin_dir/nrvnad" --help
+        "$bin_dir/flw" --help
+    } 2>&1 | grep -ohE -- '--[a-z][a-z0-9-]+' | sort -u
+)"
+[ -n "$help_flags" ] || { echo "no flags found in --help output" >&2; exit 1; }
+
 status=0
 
-# Flags from the other tools that the guides show. They are listed here, not
+# Flags from other tools that the guides show. They are listed here, not
 # filtered by pattern, so the guides stay honest about which commands they use.
 foreign=" --build --test-dir --output-on-failure --init --recursive --config "
 
@@ -23,22 +33,58 @@ for doc in $docs; do
         case "$foreign" in
             *" $flag "*) continue ;;
         esac
-        case "$help_all" in
-            *"$flag"*) ;;
-            *)
-                echo "$doc: names $flag, which no command offers" >&2
-                status=1
-                ;;
-        esac
+        if ! printf '%s\n' "$help_flags" | grep -qxF -- "$flag"; then
+            echo "$doc: names $flag, which no command offers" >&2
+            status=1
+        fi
     done
 done
 
-for literal in input/ready processing output failed prompt.txt type.txt \
-        result.txt error.txt embedding.json transcript.txt audio.wav meta.json; do
-    if ! grep -q "$literal" include/nrvna/contract.hpp; then
-        echo "contract.hpp does not declare $literal" >&2
-        status=1
-    fi
+# Every path and filename the contract declares, read from contract.hpp so a
+# new constant is covered without a second list to update here.
+declared="$(
+    grep -ohE 'constexpr const char\* k[A-Za-z]+ *= *"[^"]+"' include/nrvna/contract.hpp |
+        sed -E 's/.*"([^"]+)"/\1/' | sort -u
+)"
+if [ -z "$declared" ]; then
+    echo "include/nrvna/contract.hpp: no workspace names found" >&2
+    exit 1
+fi
+
+is_declared() {
+    printf '%s\n' "$declared" | grep -qxF -- "$1"
+}
+
+# Files the caller supplies from outside a workspace. They are not part of the
+# job contract, so the contract cannot declare them.
+caller_owned=" notes.txt tokenizer_config.json generation_config.json "
+
+for doc in $docs; do
+    [ -f "$doc" ] || continue
+    for name in $(grep -ohE '[a-z0-9_-]+\.(txt|json|wav|gbnf)' "$doc" | sort -u); do
+        case "$caller_owned" in
+            *" $name "*) continue ;;
+        esac
+        if ! is_declared "$name"; then
+            echo "$doc: names $name, which contract.hpp does not declare" >&2
+            status=1
+        fi
+    done
+    # A state path such as output/<id>/ must name a declared directory. Check
+    # the literal directory part and stop at the first <placeholder> segment.
+    for path in $(grep -ohE '(input|output|processing|failed)/[A-Za-z0-9._<>/-]*' "$doc" | sort -u); do
+        trimmed="${path%/}"
+        IFS='/' read -r -a parts <<< "$trimmed"
+        prefix=""
+        for segment in "${parts[@]}"; do
+            [[ "$segment" == *'<'* ]] && break
+            prefix="${prefix:+$prefix/}$segment"
+        done
+        if [ -z "$prefix" ] || ! is_declared "$prefix"; then
+            echo "$doc: names $path, which contract.hpp does not declare" >&2
+            status=1
+        fi
+    done
 done
 
 if [ "$status" -eq 0 ]; then
