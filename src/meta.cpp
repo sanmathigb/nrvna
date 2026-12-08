@@ -69,6 +69,10 @@ bool writeMetaJson(const std::filesystem::path& dir, const JobMeta& meta) {
         document["submitted_at"] = meta.submitted_at;
         document["mode"] = meta.mode;
 
+        if (meta.has_images) {
+            document["has_images"] = true;
+        }
+
         if (meta.reference_inputs) {
             document["input_mode"] = "reference";
             document["input_paths"] = meta.input_paths;
@@ -204,6 +208,11 @@ std::optional<JobMeta> readMetaJson(const std::filesystem::path& dir) {
             meta.keep_files = document["keep_files"].get<bool>();
         }
         if (meta.reference_inputs && meta.keep_files.value_or(false)) return std::nullopt;
+
+        if (document.contains("has_images")) {
+            if (!document["has_images"].is_boolean()) return std::nullopt;
+            meta.has_images = document["has_images"].get<bool>();
+        }
 
         if (document.contains("recovery_attempts")) {
             const auto& value = document["recovery_attempts"];

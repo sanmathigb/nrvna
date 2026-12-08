@@ -7,6 +7,7 @@
 #include "nrvna/runner.hpp"
 #include "nrvna/contract.hpp"
 #include "nrvna/logger.hpp"
+#include "nrvna/safe_file.hpp"
 #include "llama_util.hpp"
 #include "chat.h"
 #include "common.h"
@@ -22,13 +23,9 @@
 #include <thread>
 #include <algorithm>
 #include <cctype>
-#include <cstdio>
 #include <fstream>
 #include <limits>
 #include <memory>
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 namespace nrvna {
 
@@ -1051,9 +1048,10 @@ RunResult Runner::runStt(const std::string& prompt, const std::vector<std::files
             formatted_prompt = std::move(content);
         }
 
-        BitmapList audioBitmaps{loadAudio(audioPaths)};
+        std::string loadError;
+        BitmapList audioBitmaps{loadAudio(audioPaths, loadError)};
         if (audioBitmaps.values.empty()) {
-            return {false, "", "Failed to load audio file(s)"};
+            return {false, "", "Failed to load audio file(s): " + loadError};
         }
 
         mtmd_input_text text{formatted_prompt.c_str(), formatted_prompt.size(), true, true};
@@ -1238,30 +1236,10 @@ std::vector<mtmd_bitmap*> Runner::loadImages(const std::vector<std::filesystem::
     const auto maxPixels = static_cast<std::uint64_t>(env_positive_int(
         "NRVNA_MAX_IMAGE_PIXELS", static_cast<int>(contract::kDefaultMaxImagePixelsPerJob)));
     for (const auto& path : imagePaths) {
-        const int fd = ::open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-        if (fd < 0) {
-            freeBitmaps(bitmaps);
-            return {};
-        }
-        struct stat st{};
-        if (::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 ||
-            static_cast<std::uintmax_t>(st.st_size) > maxBytes ||
-            st.st_size > std::numeric_limits<int>::max()) {
-            (void)::close(fd);
-            freeBitmaps(bitmaps);
-            return {};
-        }
-        FILE* rawFile = ::fdopen(fd, "rb");
-        if (!rawFile) {
-            (void)::close(fd);
-            freeBitmaps(bitmaps);
-            return {};
-        }
-        std::unique_ptr<FILE, decltype(&std::fclose)> file(rawFile, &std::fclose);
-
-        std::vector<unsigned char> data(static_cast<std::size_t>(st.st_size));
-        const auto bytesRead = std::fread(data.data(), 1, data.size(), file.get());
-        if (std::ferror(file.get()) || bytesRead != data.size()) {
+        std::vector<unsigned char> data;
+        std::string error;
+        if (!readBoundedRegularFile(path, maxBytes, data, error)) {
+            LOG_ERROR("Image input rejected: " + error);
             freeBitmaps(bitmaps);
             return {};
         }
@@ -1287,19 +1265,44 @@ std::vector<mtmd_bitmap*> Runner::loadImages(const std::vector<std::filesystem::
     return bitmaps;
 }
 
-std::vector<mtmd_bitmap*> Runner::loadAudio(const std::vector<std::filesystem::path>& audioPaths) const {
+std::vector<mtmd_bitmap*> Runner::loadAudio(const std::vector<std::filesystem::path>& audioPaths,
+                                            std::string& error) const {
+    if (audioPaths.empty()) {
+        error = "job contains no audio input";
+        return {};
+    }
+
     std::vector<mtmd_bitmap*> bitmaps;
     bitmaps.reserve(audioPaths.size());
+    const auto options = mtmd_helper_init_opt_default();
+    const auto maxBytes = static_cast<std::uintmax_t>(
+        env_positive_int("NRVNA_MAX_AUDIO_SIZE", 200 * 1024 * 1024));
     for (const auto& path : audioPaths) {
-        auto res = mtmd_helper_bitmap_init_from_file(mtmd_ctx_, path.c_str(), false,
-                                                   mtmd_helper_init_opt_default());
+        std::vector<unsigned char> data;
+        if (!readBoundedRegularFile(path, maxBytes, data, error)) {
+            freeBitmaps(bitmaps);
+            return {};
+        }
+
+        mtmd_helper_media_meta media{};
+        if (mtmd_helper_get_media_meta(data.data(), data.size(), options, &media) != 0 ||
+            media.type != MTMD_HELPER_MEDIA_TYPE_AUDIO || media.sample_rate <= 0) {
+            freeBitmaps(bitmaps);
+            error = "not a supported audio file: " + path.string();
+            return {};
+        }
+
+        auto res = mtmd_helper_bitmap_init_from_buf(mtmd_ctx_, data.data(), data.size(), false, options);
         if (!res.bitmap || !mtmd_bitmap_is_audio(res.bitmap)) {
             if (res.bitmap) {
                 mtmd_bitmap_free(res.bitmap);
             }
+            if (res.video_ctx) mtmd_helper_video_free(res.video_ctx);
             freeBitmaps(bitmaps);
+            error = "audio decode failed: " + path.string();
             return {};
         }
+        if (res.video_ctx) mtmd_helper_video_free(res.video_ctx);
         bitmaps.push_back(res.bitmap);
     }
     return bitmaps;

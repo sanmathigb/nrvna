@@ -199,6 +199,28 @@ ProcessResult Processor::process(const JobId& jobId, int workerId) noexcept {
             return ProcessResult::Failed;
         }
 
+        // A vision job must not fall back to text inference. An empty path list
+        // means the images are gone or unreadable, so fail instead of answering.
+        if (jobType == JobType::Vision && imagePaths.empty()) {
+            const auto elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - startTime).count();
+            completeJob(getJobPath(contract::kProcessingDir, jobId), elapsed, {contract::kErrorFile}, contract::toString(Status::Failed));
+            printJobStatus(jobId, contract::toString(Status::Failed), elapsed, "no readable image inputs");
+            (void)finalizeFailure(jobId, "Vision job has no readable image inputs");
+            return ProcessResult::Failed;
+        }
+
+        // An embed job submitted with images records that in meta.json. The
+        // images can disappear before the job runs, and a removed images/
+        // directory leaves no other trace, so the marker decides. Without it,
+        // a text embed and an embed with missing images are indistinguishable.
+        if (jobType == JobType::Embed && imagePaths.empty() && jobMeta && jobMeta->has_images) {
+            const auto elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - startTime).count();
+            completeJob(getJobPath(contract::kProcessingDir, jobId), elapsed, {contract::kErrorFile}, contract::toString(Status::Failed));
+            printJobStatus(jobId, contract::toString(Status::Failed), elapsed, "image inputs unavailable");
+            (void)finalizeFailure(jobId, "Embedding job expected image inputs but none are readable");
+            return ProcessResult::Failed;
+        }
+
         // TTS uses its own runner and does not need a text Runner.
         if (jobType == JobType::Tts) {
             Runner* modelRunner = getRunnerForWorker(workerId);
@@ -223,15 +245,17 @@ ProcessResult Processor::process(const JobId& jobId, int workerId) noexcept {
             auto ttsResult = ttsRunner->run(prompt);
             auto elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - startTime).count();
             if (ttsResult.ok) {
+                std::string audioError;
                 completeJob(getJobPath(contract::kProcessingDir, jobId), elapsed, {contract::kAudioFile}, contract::toString(Status::Done));
-                if (finalizeAudio(jobId, ttsResult.audio, ttsResult.sample_rate)) {
+                if (finalizeAudio(jobId, ttsResult.audio, ttsResult.sample_rate, audioError)) {
                     printJobStatus(jobId, contract::toString(Status::Done), elapsed);
                     LOG_INFO("TTS COMPLETED: " + jobId + " -> " + std::to_string(ttsResult.audio.size()) + " samples");
                     return ProcessResult::Success;
                 } else {
                     LOG_ERROR("Failed to finalize TTS job: " + jobId);
                     completeJob(getJobPath(contract::kProcessingDir, jobId), elapsed, {contract::kErrorFile}, contract::toString(Status::Failed));
-                    if (!finalizeFailure(jobId, "Failed to write audio to output directory")) {
+                    if (!finalizeFailure(jobId, audioError.empty()
+                            ? "Failed to write audio to output directory" : audioError)) {
                         LOG_ERROR("STUCK JOB: " + jobId + " remains in processing/. The next daemon will try recovery.");
                     }
                     return ProcessResult::SystemError;
@@ -804,8 +828,18 @@ TtsRunner* Processor::getTtsRunnerForWorker(int workerId) {
     return it->second.get();
 }
 
-bool Processor::finalizeAudio(const JobId& jobId, const std::vector<float>& audio, int sampleRate) noexcept {
+bool Processor::finalizeAudio(const JobId& jobId, const std::vector<float>& audio, int sampleRate,
+                              std::string& error) noexcept {
     try {
+        // Match finalizeEmbedding: refuse bad model output, do not edit it.
+        if (!std::all_of(audio.begin(), audio.end(), [](float value) {
+                return std::isfinite(value);
+            })) {
+            error = "Model produced a non-finite audio sample";
+            LOG_ERROR("Refusing to write non-finite audio for job: " + jobId);
+            return false;
+        }
+
         auto processingPath = getJobPath(contract::kProcessingDir, jobId);
         auto outputPath = getJobPath(contract::kOutputDir, jobId);
 
@@ -813,7 +847,10 @@ bool Processor::finalizeAudio(const JobId& jobId, const std::vector<float>& audi
         auto tempPath = processingPath / (std::string(contract::kAudioFile) + ".tmp");
         {
             std::ofstream file(tempPath, std::ios::binary);
-            if (!file) return false;
+            if (!file) {
+                error = "Failed to open audio temp file";
+                return false;
+            }
 
             // WAV header
             struct {
@@ -840,12 +877,16 @@ bool Processor::finalizeAudio(const JobId& jobId, const std::vector<float>& audi
             header.chunk_size = 36 + header.data_size;
 
             file.write(reinterpret_cast<const char*>(&header), sizeof(header));
+            // Every sample is finite here, so clamp is well defined.
             for (const auto& sample : audio) {
-                int16_t pcm = static_cast<int16_t>(std::max(-32768.0, std::min(32767.0, sample * 32767.0)));
+                int16_t pcm = static_cast<int16_t>(std::clamp(sample * 32767.0, -32768.0, 32767.0));
                 file.write(reinterpret_cast<const char*>(&pcm), sizeof(pcm));
             }
             file.flush();
-            if (!file.good()) return false;
+            if (!file.good()) {
+                error = "Failed to write audio data";
+                return false;
+            }
         }
 
         // Rename temp to final
@@ -859,9 +900,11 @@ bool Processor::finalizeAudio(const JobId& jobId, const std::vector<float>& audi
         LOG_DEBUG("TTS job finalized: " + jobId);
         return true;
     } catch (const std::exception& e) {
+        error = "Failed to write audio: " + std::string(e.what());
         LOG_ERROR("Failed to finalize audio for job " + jobId + ": " + std::string(e.what()));
         return false;
     } catch (...) {
+        error = "Failed to write audio";
         LOG_ERROR("Unknown error finalizing audio for job: " + jobId);
         return false;
     }
