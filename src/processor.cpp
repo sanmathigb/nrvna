@@ -69,17 +69,15 @@ void writeCompletionMeta(const std::filesystem::path& jobPath,
                          const std::string& modelPath,
                          const std::string& mmprojPath,
                          const std::string& vocoderPath) {
-    auto parsed = nrvna::readMetaJson(jobPath);
+    const auto parsed = nrvna::readMetaJson(jobPath);
     if (!parsed) {
-        LOG_WARN("Missing or invalid job metadata at completion: " + jobPath.string());
+        // Never invent a mode for a job whose metadata is unreadable. That
+        // would turn corrupt metadata into a valid-looking text job.
+        LOG_ERROR("Refusing to write completion metadata over unreadable job metadata: " +
+                  jobPath.string());
+        return;
     }
-    auto meta = parsed.value_or(nrvna::JobMeta{});
-    if (meta.submitted_at.empty()) {
-        meta.submitted_at = nrvna::formatTimestamp();
-    }
-    if (meta.mode.empty()) {
-        meta.mode = nrvna::contract::toString(nrvna::JobType::Text);
-    }
+    auto meta = *parsed;
     meta.completed_at = nrvna::formatTimestamp();
     meta.duration_s = elapsed_s;
     meta.artifacts = artifacts;
@@ -150,6 +148,16 @@ ProcessResult Processor::process(const JobId& jobId, int workerId) noexcept {
         PromptReadResult promptRead = readPrompt(jobId);
         PromptReadResult grammarRead = readGrammar(jobId);
         const auto jobMeta = readMetaJson(getJobPath(contract::kProcessingDir, jobId));
+        if (!jobMeta) {
+            // wrk writes meta.json for every job, and the media guards read it.
+            // Without it the daemon cannot tell a text embed from an embed
+            // whose image files are gone, so refuse to infer.
+            printJobStatus(jobId, contract::toString(Status::Failed), 0.0, "invalid job metadata");
+            if (!finalizeFailure(jobId, "Job metadata (meta.json) is missing or invalid; refusing to infer")) {
+                LOG_ERROR("STUCK JOB: " + jobId + " remains in processing/. The next daemon will try recovery.");
+            }
+            return ProcessResult::Failed;
+        }
         if (grammarRead.ok && grammarRead.content.empty() && jobMeta && !jobMeta->output_format.empty()) {
             grammarRead = {false, "", "Structured job is missing grammar.gbnf"};
         }
