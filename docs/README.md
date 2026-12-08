@@ -11,7 +11,7 @@ Use the path that matches your task.
 ## Experienced users
 
 - [Configuration](../CONFIGURATION.md): set model and runtime options.
-- [Runnable examples](../ADVANCED.md): submit batches, collect later, and pass results to new jobs.
+- [Command examples](../ADVANCED.md): submit batches, collect later, and pass results to new jobs.
 
 ## Agents
 
@@ -22,6 +22,7 @@ Use the path that matches your task.
 
 - [Architecture](../ARCHITECTURE.md): review code ownership and state changes.
 - [Contributing](../CONTRIBUTING.md): build and review changes.
+- [Domain language](../CONTEXT.md): check the terms used in code, docs, and reviews.
 - [Security](../SECURITY.md): report a vulnerability privately.
 - [Changelog](../CHANGELOG.md): review user-visible changes.
 - [Why nrvna](why.md): read the motivation for independent durable jobs.

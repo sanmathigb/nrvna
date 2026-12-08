@@ -197,7 +197,7 @@ when the caller exits or the model stops. Files provide that shared record.
 
 [Documentation](docs/README.md) · [Agent guide](AGENTS.md) ·
 [Configuration](CONFIGURATION.md) · [Architecture](ARCHITECTURE.md) ·
-[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) ·
+[Domain language](CONTEXT.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) ·
 [Security](SECURITY.md)
 
 Built with C++17 and llama.cpp. MIT licensed. Model licenses remain
