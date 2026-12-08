@@ -45,6 +45,23 @@ int main() {
     auto meta = readMetaJson(failedDir);
     if (!meta || meta->recovery_attempts != 1 || meta->status != "failed") return 5;
 
+    // Unreadable metadata is terminalized without inventing a mode.
+    const JobId corrupt = "00001784899999999999_4090_000001";
+    auto corruptDir = ws / "processing" / corrupt;
+    fs::create_directories(corruptDir);
+    std::ofstream(corruptDir / "prompt.txt") << "stuck\n";
+    std::ofstream(corruptDir / "meta.json") << "{\"mode\": 5}\n";
+
+    auto corruptReport = recoverOrphanedJobs(ws, 3);
+    if (corruptReport.terminalized != 1) return 6;
+    auto corruptFailed = ws / "failed" / corrupt;
+    if (!fs::exists(corruptFailed / "error.txt")) return 7;
+    if (fs::exists(ws / "input/ready" / corrupt)) return 8;
+    std::ifstream corruptMeta(corruptFailed / "meta.json");
+    std::string corruptBytes((std::istreambuf_iterator<char>(corruptMeta)),
+                             std::istreambuf_iterator<char>());
+    if (corruptBytes != "{\"mode\": 5}\n") return 9;
+
     fs::remove_all(ws);
     std::puts("recovery_test: all checks passed");
     return 0;

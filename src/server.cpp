@@ -86,6 +86,32 @@ bool writeRecoveryFailure(const std::filesystem::path& jobPath,
     }
 }
 
+// Terminalize a job whose metadata cannot be read. Do not write meta.json: an
+// invented mode would make corrupt metadata look like a valid text job.
+bool terminalizeCorruptJob(const std::filesystem::path& jobPath, const JobId& jobId) noexcept {
+    try {
+        {
+            std::ofstream file(jobPath / contract::kErrorFile, std::ios::binary);
+            if (!file) return false;
+            file << "Job metadata (meta.json) is unreadable; the daemon cannot recover the job";
+            file.flush();
+            if (!file.good()) return false;
+        }
+
+        auto failedPath = jobPath.parent_path().parent_path() / contract::kFailedDir / jobId;
+        std::error_code ec;
+        std::filesystem::rename(jobPath, failedPath, ec);
+        if (ec) {
+            LOG_ERROR("Failed to move job with unreadable metadata to failed/: " + jobId +
+                      ": " + ec.message());
+            return false;
+        }
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
 } // namespace
 
 RecoveryReport recoverOrphanedJobs(const std::filesystem::path& workspace,
@@ -109,13 +135,17 @@ RecoveryReport recoverOrphanedJobs(const std::filesystem::path& workspace,
             std::string jobId = entry.path().filename().string();
             LOG_WARN("Recovering orphaned job: " + jobId);
 
-            auto meta = readMetaJson(entry.path()).value_or(JobMeta{});
-            if (meta.submitted_at.empty()) {
-                meta.submitted_at = formatTimestamp();
+            const auto parsed = readMetaJson(entry.path());
+            if (!parsed) {
+                LOG_ERROR("Job metadata is unreadable; terminalizing: " + jobId);
+                if (terminalizeCorruptJob(entry.path(), jobId)) {
+                    report.terminalized++;
+                } else {
+                    LOG_ERROR("Failed to terminalize job with unreadable metadata: " + jobId);
+                }
+                continue;
             }
-            if (meta.mode.empty()) {
-                meta.mode = contract::toString(JobType::Text);
-            }
+            auto meta = *parsed;
 
             if (meta.recovery_attempts >= maxRecoveryAttempts) {
                 LOG_WARN("Recovery ceiling reached for " + jobId + " (" +
