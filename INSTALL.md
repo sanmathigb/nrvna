@@ -69,6 +69,22 @@ Treat the compatibility panel as a memory estimate, not a speed guarantee.
 Read the model card and license before you download a model. For vision models,
 also find the matching projector file in the same model repository.
 
+### A first model
+
+Use one instruction-tuned text model at `Q4_K_M` quantization, in the 3B to 4B
+parameter range. This class is about 2 to 3 GB on disk, so it is one download.
+
+- Hardware: 8 GB of memory is enough on CPU. Set `NRVNA_GPU_LAYERS=0` to force
+  CPU. More memory allows a larger model or more context.
+- Download: one GGUF file, about 2 to 3 GB. A text job needs no projector file.
+- Disk: keep the model file. Each workspace adds job files and results beside it.
+- Confirm the exact size, revision, and license on the model card. The card also
+  lists the settings to use.
+
+Llama 3.2 3B Instruct and Qwen3 4B are examples of this class. Choose the
+quantization named in the file, such as `Q4_K_M`. Use an instruction-tuned model,
+not a base model, for instruction work.
+
 nrvna does not choose or download models. Download the GGUF files, then pass
 their local paths to `nrvnad`. llama.cpp estimates GPU placement from available
 memory when the build supports a GPU backend. The estimate is not a speed test.
