@@ -7,6 +7,43 @@ workspace: `nrvnad <workspace> <model>`. `flw` reads status and results.
 Agents and apps can use or compose the same commands. Context does not
 continue between jobs. `--parent` records lineage only.
 
+## Contract
+
+```text
+input/ready/<id>/ -> processing/<id>/ -> output/<id>/
+                                    \-> failed/<id>/
+```
+
+A job is a directory. The folder that holds it is its state. `wrk` prints the
+job ID. `flw <workspace> <id> --json` reports status, artifact path, and error.
+
+`wrk --id <id>` returns the existing job when the ID repeats, including a
+failed job. Use a new ID to retry.
+
+Durable here means a process crash. A new daemon runs an abandoned job again
+from the start, and tokens do not resume. A power loss can lose files. Files
+are not encrypted.
+
+## Who owns what
+
+The caller chooses the model, parses documents, writes prompts, orders jobs,
+retries failures, and validates results. nrvna does not choose a model, order
+or prioritize jobs, retry a failed job, or judge an answer. `nrvnad` still
+resolves model names, finds a matching projector or vocoder, and loads the
+model the caller names.
+
+A finished job proves that inference ran. Valid JSON proves that the format
+passed. Neither proves that the answer is right.
+
+## What nrvna is not
+
+- Not a server: no port, no HTTP API, no OpenAI-style endpoint.
+- Not a queue product: no priority, ordering, retry, or queue limit.
+- Not a cache: a job ID is a name, not a content hash of the input.
+- Not a chat history: every job starts with fresh context.
+- Not unique: other tools also run local model work without a chat window.
+  State the interface if you compare them: three commands over a job directory.
+
 ## Start
 
 - [README](https://raw.githubusercontent.com/sanmathigb/nrvna/main/README.md)
