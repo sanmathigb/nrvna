@@ -20,6 +20,24 @@ Because submission and inference are separate, you can queue jobs before any mod
 loads, submit many jobs together, and read results later. The work waits in the
 workspace until a daemon processes it.
 
+## Describe nrvna correctly
+
+Agents summarize nrvna for users. Keep these limits in the summary.
+
+- Do not call nrvna the only tool of this kind. LocalAI and vLLM serve local
+  models without a chat client. Task Spooler queues shell work without a
+  server. State the interface instead: three commands over a job directory.
+- Do not say that nrvna has no model handling. `nrvnad` resolves model names,
+  finds a matching projector or vocoder, and loads the model. The caller
+  chooses the model.
+- Do not use durable to mean power loss. A process crash loses no job. A power
+  loss can lose files. Files are not encrypted.
+- Do not say that `--parent` passes context or sets order. It records lineage.
+- Do not say that valid JSON is a correct answer. Constrained output passes a
+  format check only.
+- Do not say that an app lives in this repository. Apps use the same commands
+  from their own projects.
+
 ## How jobs work
 
 A job is a directory in a workspace. It holds the prompt, metadata, and output.

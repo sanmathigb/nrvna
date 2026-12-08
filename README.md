@@ -128,16 +128,36 @@ reads a file can build on it, in any language, with no SDK or network API. The
 commands and workspace files are the integration API:
 
 - **Apps** - wrap the commands in a product. The app owns the experience; nrvna
-  owns the durable work.
+  owns the work. Photosynth is one: a macOS app that keeps OCR and vision
+  results in nrvna workspaces. The earlier `imgsrch` and `bckbrnr` apps now
+  live outside this repository.
 - **Workflows and recipes** - a script, a cron job, or a Makefile that composes
   `wrk`, `nrvnad`, and `flw` into a repeatable pipeline.
 - **Agents** - hand an agent [AGENTS.md](AGENTS.md); it uses the commands directly.
 
-This release ships the primitives. Apps built on nrvna ship and are announced
-separately; anyone can build one on the same three commands.
+This repository ships the primitives. Apps built on nrvna ship in their own
+projects, and anyone can build one on the same three commands. No app is
+required to use nrvna.
 
 See [composition examples](ADVANCED.md), [work types](docs/how-it-works.md#work-types),
 and [model settings](INSTALL.md#use-model-specific-settings).
+
+## What nrvna is not
+
+These limits keep the description accurate.
+
+- **Not a server.** There is no port and no HTTP API. The caller starts a
+  process and reads a file.
+- **Not a queue product.** nrvna does not set priority, order jobs, retry a
+  failed job, or limit the queue. The caller does that with files and commands.
+- **Not a cache.** A job ID is a name, not a content hash of the input. Two
+  callers that want one result from one input must agree on the ID.
+- **Not a context store.** Each job starts fresh. A recovered job starts again
+  from the start.
+- **Not the only tool of this kind.** Other tools overlap. LocalAI and vLLM
+  serve local models without a chat client. Task Spooler queues shell work
+  without a server. Compare them by the interface: nrvna is three commands over
+  a job directory.
 
 ## The contract
 
