@@ -55,7 +55,8 @@ These are skill arguments, not `wrk` options.
 ## Submit one prompt
 
 1. Set `BIN`: use `dirname "$(command -v wrk)"` when available, else `./build` in source or `./bin` in a package.
-   Stop if any command is missing. Tell the user how to install nrvna; do not install it.
+   Stop if a command is missing. Follow the install rule in `AGENTS.md`: install
+   only when the user's request includes setup; otherwise say what is missing.
 2. Check `"$BIN/nrvnad" status "$WORKSPACE" --json` before submission.
    Read the exit code: `0` ready, `2` starting, `1` not running.
 3. A starting daemon does not report its model. Do not submit to an unverified

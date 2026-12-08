@@ -42,6 +42,7 @@ Use my local model: [path, or help me choose a compatible model].
 Task: [describe the work or application].
 
 Use independent durable jobs. Submit independent work before waiting.
+First prove the setup with one text job that prints the exact output I name.
 Validate results and report job IDs, artifact paths, and failures.
 ```
 
@@ -91,6 +92,9 @@ job=$(wrk ./ws "Reply with exactly: ready")
 nrvnad ./ws ./models/text-model.gguf --drain
 flw ./ws "$job"
 ```
+
+`flw` prints the saved result for a finished job, here `ready`. Add `--json` to
+read the job ID, status, and artifact path.
 
 The work type is a flag on `wrk`:
 
