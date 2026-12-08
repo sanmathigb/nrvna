@@ -16,6 +16,7 @@
 #include <chrono>
 #include <cstdio>
 #include <ctime>
+#include <iomanip>
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -480,6 +481,7 @@ bool Processor::finalizeEmbedding(const JobId& jobId, const std::vector<float>& 
             std::ofstream file(tempPath, std::ios::binary);
             if (!file) return false;
 
+            file << std::setprecision(9);
             file << "{\n  \"dim\": " << embedding.size() << ",\n  \"vector\": [";
             for (size_t i = 0; i < embedding.size(); ++i) {
                 if (i > 0) file << ", ";
