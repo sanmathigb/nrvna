@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.3 (2026-12-08)
+
+Documentation-only release. The binaries behave as in 0.2.2. This release
+rebuilds the archives so the bundled guides match the shipped commands.
+
+- State what nrvna is not: no server, no queue product, no cache, no context
+  store, and not the only tool of this kind. Compare tools by the interface.
+- State who owns what. The caller chooses the model, orders and retries jobs,
+  and validates results. `nrvnad` still resolves and loads the model.
+- Define durable as a process crash. A power loss can lose files. Files are not
+  encrypted.
+- Repeat that `--parent` records lineage only, and that valid JSON passes a
+  format check only.
+- Name Photosynth as one app on nrvna, and state that no app is required.
+- Add `tests/docs-contract.sh`. It fails when a guide names a flag that no
+  command offers, or a workspace file that the contract does not declare.
+
+Known limitation: the guides cannot show that a summary is correct. Check
+model output against the source before you rely on it.
+
 ## 0.2.2
 
 Updates the llama.cpp backend, so the binaries change from 0.2.1. Hardens job
