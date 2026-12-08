@@ -90,6 +90,7 @@ if(BUILD_TESTING)
         crash_recovery_test
         filesystem-job-test
         runner-settings-test
+        safe_file_test
     )
 
     # This contract test uses headers and does not link llama.cpp.
@@ -104,6 +105,9 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_SOURCE_DIR}/include
         ${CMAKE_CURRENT_SOURCE_DIR}/third_party/llama.cpp/vendor
     )
+
+    add_executable(safe_file_test tests/safe_file_test.cpp)
+    target_include_directories(safe_file_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
     add_executable(recovery_test tests/recovery_test.cpp)
     target_link_libraries(recovery_test nrvna_core)
@@ -133,6 +137,8 @@ if(BUILD_TESTING)
     add_test(NAME crash_recovery COMMAND crash_recovery_test)
     add_test(NAME filesystem_job COMMAND filesystem-job-test)
     add_test(NAME runner_settings COMMAND runner-settings-test)
+    add_test(NAME safe_file COMMAND safe_file_test)
+    set_tests_properties(safe_file PROPERTIES TIMEOUT 30)
     add_test(NAME primitive_cli COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/primitive-contract.sh $<TARGET_FILE_DIR:flw>)
     add_test(NAME docs_contract COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/docs-contract.sh $<TARGET_FILE_DIR:flw>)
     add_test(NAME lifecycle_cli COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/lifecycle-contract.sh $<TARGET_FILE_DIR:nrvnad>)

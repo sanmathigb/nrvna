@@ -17,6 +17,7 @@ struct JobMeta {
     std::string submitted_at;
     std::string mode;           // "text", "embed", "vision", "tts", "stt"
     bool reference_inputs = false;
+    bool has_images = false;    // submission had image inputs, kept or referenced
     std::vector<std::string> input_paths;
     JobId parent;               // empty if none
     std::vector<std::string> tags;

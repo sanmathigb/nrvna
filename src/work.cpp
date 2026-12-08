@@ -611,6 +611,11 @@ bool Work::writeMetaFile(const JobId& jobId, JobType type, const SubmitOptions& 
         JobMeta meta;
         meta.submitted_at = formatTimestamp();
         meta.mode = contract::toString(type);
+        // Record image inputs at submission. The files themselves can be gone
+        // when the job runs, and a job that expected images must not fall back
+        // to a text-only answer.
+        meta.has_images = !inputPaths.empty() &&
+            (type == JobType::Vision || type == JobType::Embed);
         meta.reference_inputs = !inputPaths.empty() && !opts.keep_files;
         if (meta.reference_inputs) {
             for (const auto& path : inputPaths) {

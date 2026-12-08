@@ -79,7 +79,8 @@ private:
     [[nodiscard]] std::filesystem::path getJobPath(const char* phase, const JobId& jobId) const noexcept;
     [[nodiscard]] bool finalizeEmbedding(const JobId& jobId, const std::vector<float>& embedding) noexcept;
     [[nodiscard]] bool finalizeTranscript(const JobId& jobId, const std::string& transcript) noexcept;
-    [[nodiscard]] bool finalizeAudio(const JobId& jobId, const std::vector<float>& audio, int sampleRate) noexcept;
+    [[nodiscard]] bool finalizeAudio(const JobId& jobId, const std::vector<float>& audio, int sampleRate,
+                                     std::string& error) noexcept;
 
     // Metal-compatible per-thread Runner management
     Runner* getRunnerForWorker(int workerId);

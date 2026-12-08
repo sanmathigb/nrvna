@@ -37,6 +37,7 @@ int main() {
     in.parent = "123_456";
     in.tags = {"night", "quote\"slash\\line\n", "caf\u00e9"};
     in.output_format = "json_schema";
+    in.has_images = true;
     in.recovery_attempts = 2;
     in.completed_at = "2026-07-11T00:00:01.000000Z";
     in.duration_s = 1.234;
@@ -50,7 +51,7 @@ int main() {
     auto out = readMetaJson(dir);
     if (!out || out->submitted_at != in.submitted_at || out->mode != in.mode ||
         out->parent != in.parent || out->tags != in.tags ||
-        out->output_format != in.output_format ||
+        out->output_format != in.output_format || out->has_images != in.has_images ||
         out->recovery_attempts != in.recovery_attempts ||
         out->completed_at != in.completed_at || out->duration_s != 1.23 ||
         out->artifacts != in.artifacts || out->status != in.status ||
