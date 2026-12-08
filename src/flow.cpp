@@ -235,13 +235,8 @@ WorkspaceCounts Flow::counts() const noexcept {
 
 std::string Flow::readResultContent(const JobId& id) const {
     auto resultFile = contract::jobDir(workspace_, Status::Done, id) / contract::kResultFile;
-    std::ifstream file(resultFile);
-    std::string content, line;
-    while (std::getline(file, line)) {
-        if (!content.empty()) content += "\n";
-        content += line;
-    }
-    return content;
+    std::ifstream file(resultFile, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
 }
 
 }
