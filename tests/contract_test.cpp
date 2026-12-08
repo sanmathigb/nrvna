@@ -2,12 +2,36 @@
 #include "nrvna/contract.hpp"
 #include "nrvna/structured_output.hpp"
 #include "nrvna/terminal.hpp"
+#include <unistd.h>
+
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <string>
 
 using namespace nrvna;
 namespace fs = std::filesystem;
+
+namespace {
+// A unique directory per run, removed on every exit path. A fixed path could
+// delete an unrelated directory or collide with a concurrent run.
+struct TempRoot {
+    fs::path path;
+
+    TempRoot() {
+        std::string pattern = (fs::temp_directory_path() /
+                               "nrvna_contract_test_XXXXXX").string();
+        if (::mkdtemp(pattern.data()) == nullptr) return;
+        path = pattern;
+    }
+
+    ~TempRoot() {
+        if (path.empty()) return;
+        std::error_code ec;
+        fs::remove_all(path, ec);
+    }
+};
+}  // namespace
 
 static int failures = 0;
 #define CHECK(cond) do { \
@@ -70,9 +94,12 @@ int main() {
 
     // Output artifact rule: result > transcript > audio > embedding
     {
-        auto tmp = fs::temp_directory_path() / "contract_test_job";
-        fs::remove_all(tmp);
-        fs::create_directories(tmp);
+        TempRoot root;
+        if (root.path.empty()) {
+            std::printf("FAIL: cannot create a temporary directory\n");
+            return 1;
+        }
+        auto tmp = root.path;
 
         CHECK(!contract::findOutputArtifact(tmp).has_value());
 
@@ -113,8 +140,6 @@ int main() {
         CHECK(!ec);
         CHECK(contract::findOutputArtifact(plainJob).has_value());
         CHECK(!contract::findOutputArtifact(linkedDir).has_value());
-
-        fs::remove_all(tmp);
     }
 
     // Structured output validation: valid JSON passes, truncated JSON fails.
