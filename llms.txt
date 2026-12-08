@@ -28,7 +28,9 @@ are not encrypted.
 
 The caller chooses the model, parses documents, writes prompts, orders jobs,
 retries failures, and validates results. nrvna does not choose a model, order
-or prioritize jobs, retry a failed job, or judge an answer. `nrvnad` still
+or prioritize jobs, retry a job that failed, or judge an answer. A failed job
+stays failed. A job left in `processing/` after a process crash is different:
+a new daemon recovers it and runs it again from the start. `nrvnad` still
 resolves model names, finds a matching projector or vocoder, and loads the
 model the caller names.
 
@@ -38,7 +40,8 @@ passed. Neither proves that the answer is right.
 ## What nrvna is not
 
 - Not a server: no port, no HTTP API, no OpenAI-style endpoint.
-- Not a queue product: no priority, ordering, retry, or queue limit.
+- Not a queue product: no priority, no ordering, no retry of a failed job,
+  and no configured queue limit. Storage capacity is still a physical limit.
 - Not a cache: a job ID is a name, not a content hash of the input.
 - Not a chat history: every job starts with fresh context.
 - Not unique: other tools also run local model work without a chat window.
