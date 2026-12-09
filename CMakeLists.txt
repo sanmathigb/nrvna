@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(nrvna VERSION 0.2.3 LANGUAGES CXX C)
+project(nrvna VERSION 0.2.4 LANGUAGES CXX C)
 
 include(CTest)
 

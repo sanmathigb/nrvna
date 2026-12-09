@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.4 (2026-12-08)
+
+Harden job input and artifact handling. Update the guides and release archives
+for the current primitives.
+
+- Read referenced media through a bounded file descriptor. Fail when media
+  changes or cannot be read safely.
+- Refuse symlinked job artifacts when reading results. Preserve result bytes and
+  write embeddings with full float precision.
+- Fail jobs with missing or unreadable metadata instead of inventing defaults.
+- Add `llms.txt` and the matching guides to release archives. Clarify setup,
+  recovery, and the limits of the three-command interface.
+
+Known limitation: real-model coverage remains limited across speech, vision,
+hardware, and operating systems. Run the optional backend smoke check with
+compatible local models before relying on a model and modality.
+
 ## 0.2.3 (2026-12-08)
 
 Documentation-only release. The binaries behave as in 0.2.2. This release
