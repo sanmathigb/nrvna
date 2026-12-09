@@ -50,7 +50,7 @@ passed. Neither proves that the answer is right.
 ## Start
 
 - [README](https://raw.githubusercontent.com/sanmathigb/nrvna/main/README.md)
-- [Why nrvna](https://raw.githubusercontent.com/sanmathigb/nrvna/main/docs/why.md)
+- [Why nrvna](https://github.com/sanmathigb/nrvna/blob/main/README.md#why)
 - [Install](https://raw.githubusercontent.com/sanmathigb/nrvna/main/INSTALL.md)
 - [Agent guide](https://raw.githubusercontent.com/sanmathigb/nrvna/main/AGENTS.md)
 - [Agent skill](https://raw.githubusercontent.com/sanmathigb/nrvna/main/skills/nrvna/SKILL.md)

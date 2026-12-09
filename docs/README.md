@@ -25,4 +25,4 @@ Use the path that matches your task.
 - [Domain language](../CONTEXT.md): check the terms used in code, docs, and reviews.
 - [Security](../SECURITY.md): report a vulnerability privately.
 - [Changelog](../CHANGELOG.md): review user-visible changes.
-- [Why nrvna](why.md): read the motivation for independent durable jobs.
+- [Why nrvna](../README.md#why): read the motivation for independent durable jobs.
