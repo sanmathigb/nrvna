@@ -18,6 +18,9 @@ Read the matching `AGENTS.md` for model calibration, validation, and application
 rules. Check installed `--version` and `--help` before using command examples.
 A completed job is not evidence of a correct answer.
 
+See the [install guide](https://github.com/sanmathigb/nrvna/blob/main/INSTALL.md#install-the-agent-skill)
+to install or update this skill and the nrvna commands.
+
 ## Invoke
 
 Use the invocation form supported by the agent host:

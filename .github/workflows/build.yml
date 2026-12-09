@@ -64,7 +64,7 @@ jobs:
             CONFIGURATION.md ARCHITECTURE.md llms.txt \
             CHANGELOG.md SECURITY.md CONTRIBUTING.md LICENSE install.sh "dist/$kit/"
           mkdir -p "dist/$kit/docs" "dist/$kit/skills"
-          cp docs/README.md docs/how-it-works.md docs/why.md "dist/$kit/docs/"
+          cp docs/README.md docs/how-it-works.md "dist/$kit/docs/"
           cp -R skills/nrvna "dist/$kit/skills/"
           cp third_party/llama.cpp/LICENSE "dist/$kit/LICENSE-llama.cpp"
           tar -C dist -czf "dist/$kit.tar.gz" "$kit"
