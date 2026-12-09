@@ -154,7 +154,11 @@ Match the model to the work type:
 | Image analysis | `--image` | vision GGUF and projector | `result.txt` |
 | Image embedding | `--embed --image` | vision embedding GGUF and projector | `embedding.json` |
 | Transcription | `--audio` | audio GGUF and projector | `transcript.txt` |
-| Speech generation | `--tts` | OuteTTS GGUF and vocoder | `audio.wav` |
+| Speech generation | `--tts` | speech-generation GGUF and one extra file: a vocoder or a projector | `audio.wav` |
+
+A speech model decodes its output with a vocoder, or with a projector, depending
+on the model. The model card states which file to use. Pass `--vocoder` or
+`--mmproj` when the file is not beside the model.
 
 Pass the model path to `nrvnad`. It finds a matching projector or vocoder beside
 the model. Video and mixed image-and-audio jobs are not supported. Check
@@ -273,7 +277,8 @@ Daemon and workspace:
   from its own terminal, and do not edit lifecycle files.
 - A sandbox that cannot signal an earlier process should use `--drain`.
 - `nrvnad` resolves model names under `./models` or `NRVNA_MODELS_DIR`. It detects
-  a matching projector or vocoder beside the model. TTS runs on CPU.
+  a matching projector or vocoder beside the model. Speech generation runs on
+  the CPU.
 
 Files and recovery:
 

@@ -75,14 +75,17 @@ commands work. Processing the job needs a model, which you choose next.
 
 ## Choose a model for your hardware
 
-Add your hardware to your Hugging Face profile. Model pages can then estimate
-which GGUF quantizations fit that hardware. The profile is public by default;
-you can make it private in the hardware settings.
+Add your hardware to your Hugging Face profile. The Models page then has a
+Hardware filter that narrows the list to models that report support for that
+hardware, and model pages show a compatibility panel with a size estimate for
+each quantization. The profile is public by default; you can make it private in
+the hardware settings.
 
 - [Add hardware](https://huggingface.co/settings/hardware)
 - [Browse GGUF models for llama.cpp](https://huggingface.co/models?library=gguf&apps=llama.cpp,llama-app&sort=trending)
 
-Treat the compatibility panel as a memory estimate, not a speed guarantee.
+Treat the filter and the compatibility panel as guides, not guarantees: they
+estimate memory, not speed, and a model they list can still fail to load.
 Read the model card and license before you download a model. For vision models,
 also find the matching projector file in the same model repository.
 
@@ -98,15 +101,14 @@ parameter range. This class is about 2 to 3 GB on disk, so it is one download.
 - Confirm the exact size, revision, and license on the model card. The card also
   lists the settings to use.
 
-Llama 3.2 3B Instruct and Qwen3 4B are examples of this class. Choose the
-quantization named in the file, such as `Q4_K_M`. Use an instruction-tuned model,
-not a base model, for instruction work.
+Choose the quantization named in the file, such as `Q4_K_M`. Use an
+instruction-tuned model, not a base model, for instruction work.
 
 nrvna does not choose or download models. Download the GGUF files, then pass
 their local paths to `nrvnad`. llama.cpp estimates GPU placement from available
 memory when the build supports a GPU backend. The estimate is not a speed test.
-Set `NRVNA_GPU_LAYERS=0` to force CPU placement. This release runs TTS models
-and vocoders on the CPU.
+Set `NRVNA_GPU_LAYERS=0` to force CPU placement. Speech-generation models and
+vocoders run on the CPU in this release.
 
 ## Use model-specific settings
 
@@ -116,17 +118,10 @@ them. Choose a GGUF that matches the model and quantization you want.
 
 llama.cpp reads the chat template stored in GGUF metadata. nrvna uses that
 template by default. Use `NRVNA_CHAT_TEMPLATE_FILE` only when the model needs a
-separate Jinja template file.
-TranslateGemma's `source to target: text` format uses the repository's
-`models/templates/translategemma.jinja`. The 0.2.1 binary archive does not include
-this file. Download the template from the matching release:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/sanmathigb/nrvna/v0.2.1/models/templates/translategemma.jinja -o translategemma.jinja
-```
-
-Set `NRVNA_CHAT_TEMPLATE_FILE` to the downloaded file's absolute path before
-starting `nrvnad`. A source checkout can use its existing template.
+separate Jinja template file. The source tree keeps template files in
+`models/templates/`. A binary archive does not include them, so download the file
+you need from the matching release tag. Set `NRVNA_CHAT_TEMPLATE_FILE` to its
+absolute path before starting `nrvnad`.
 
 nrvna uses sampling values from GGUF metadata when they exist. It does not
 automatically read Hugging Face JSON files or model-card prose. Set supported

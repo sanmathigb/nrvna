@@ -28,14 +28,16 @@ force CPU placement, or set a positive value to choose a fixed layer count.
 
 `nrvnad` resolves model names under `./models` or `NRVNA_MODELS_DIR`. It also
 accepts a full model path. It detects matching projector and vocoder files
-beside the model. TTS models and vocoders use CPU placement in this release.
+beside the model. Speech-generation models and vocoders use CPU placement in this
+release.
 
 There is no worker count that is fastest on every machine. The default is one
 to avoid CPU oversubscription and excess context memory. More workers can run
 more jobs at once, but each active job needs its own context and compute
 memory. Text and text-embedding contexts divide CPU threads across workers.
-Some modality work is serialized: image and audio media evaluation, and LFM3
-speech generation. More workers may add memory use without speeding up those
+Image and audio media evaluation are serialized. Speech generation is serialized
+when the model decodes through a projector. A vocoder speech job can run beside
+another job. More workers may add memory use without speeding up the serialized
 stages. Increase the count only when your workload finishes sooner without
 causing memory pressure. Counts above the logical CPU thread count can still
 oversubscribe the CPU because each worker gets at least one thread.
@@ -65,17 +67,17 @@ these fallback values.
 `NRVNA_N_PREDICT` is a legacy alias used only when `NRVNA_PREDICT` is unset.
 An explicit `NRVNA_REASONING_EFFORT` takes precedence over `NRVNA_THINKING=0`.
 When thinking is disabled without an explicit effort, nrvna passes `none` to
-templates that use `reasoning_effort`. Valid values depend on the model. For
-Inkling 2 Mini, the GGUF guide accepts named levels or a number from `0.0` to
-`0.99`; use `NRVNA_REASONING_EFFORT=0.0` to request the lowest numeric effort.
+templates that use `reasoning_effort`. Valid values depend on the model. A model's
+GGUF guide can accept named levels or a number from `0.0` to `0.99`; use
+`NRVNA_REASONING_EFFORT=0.0` to request the lowest numeric effort.
 
 ## Context and batching
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `NRVNA_MAX_CTX` | `8192` | Per-job context limit, capped by the model's trained context |
-| `NRVNA_PREDICT` | `2048` | Maximum generated tokens; TTS defaults to `4096` |
-| `NRVNA_BATCH` | `2048` | Logical prompt batch size; TTS defaults to `8192` |
+| `NRVNA_PREDICT` | `2048` | Maximum generated tokens; a vocoder speech job defaults to `4096` |
+| `NRVNA_BATCH` | `2048` | Logical prompt batch size; speech jobs default to `8192` |
 | `NRVNA_UBATCH` | batch size | Physical batch size; lower it to reduce peak memory |
 
 Every job receives a new context. These values do not change that rule.
@@ -91,11 +93,11 @@ Increasing `NRVNA_MAX_CTX` does not carry state between `wrk` submissions.
 | `NRVNA_STT_PREDICT` | base prediction limit | Speech-to-text generated-token limit |
 | `NRVNA_WARMUP` | `0` | Set `1` to warm the multimodal context |
 | `NRVNA_FLASH_ATTN` | `-1` | Multimodal flash-attention type; `-1` is automatic |
-| `NRVNA_TTS_REPEAT_PENALTY` | `0` | TTS repetition penalty; `0` disables it |
-| `NRVNA_TTS_REPEAT_LAST_N` | `128` | TTS repeat window when its penalty is enabled |
-| `NRVNA_TTS_TEMP` | `1.0` | LFM3 speech-generation temperature |
-| `NRVNA_TTS_PREDICT` | `4096` | Maximum LFM3 speech-generation frames |
-| `NRVNA_TTS_MUTE_MS` | `250` | Silence applied at audio start; `0` disables it |
+| `NRVNA_TTS_REPEAT_PENALTY` | `0` | Vocoder speech repetition penalty; `0` disables it |
+| `NRVNA_TTS_REPEAT_LAST_N` | `128` | Vocoder speech repeat window when its penalty is enabled |
+| `NRVNA_TTS_TEMP` | `1.0` | Sampling temperature for speech that decodes through a projector |
+| `NRVNA_TTS_PREDICT` | `4096` | Maximum frames for speech that decodes through a projector |
+| `NRVNA_TTS_MUTE_MS` | `250` | Silence applied at the start of vocoder speech; `0` disables it |
 | `NRVNA_MAX_IMAGE_SIZE` | `52428800` | Maximum submitted image size in bytes (50 MiB) |
 | `NRVNA_MAX_IMAGE_PIXELS` | `16000000` | Maximum combined decoded image pixels per job |
 | `NRVNA_MAX_AUDIO_SIZE` | `209715200` | Maximum submitted audio size in bytes (200 MiB) |
