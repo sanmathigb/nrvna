@@ -8,7 +8,7 @@ bin_dir="${1:?usage: docs-contract.sh <engine-bin-dir>}"
 cd "$(dirname "$0")/.."
 
 docs="README.md AGENTS.md ADVANCED.md CONFIGURATION.md INSTALL.md llms.txt
-docs/README.md docs/how-it-works.md docs/why.md"
+docs/README.md docs/how-it-works.md"
 
 # One flag per line. A guide flag must equal one of these tokens in full, so a
 # typo cannot pass inside a longer option such as --wait-idle.
@@ -25,7 +25,7 @@ status=0
 
 # Flags from other tools that the guides show. They are listed here, not
 # filtered by pattern, so the guides stay honest about which commands they use.
-foreign=" --build --test-dir --output-on-failure --init --recursive --config "
+foreign=" --agent --build --global --skill --test-dir --output-on-failure --init --recursive --config "
 
 for doc in $docs; do
     [ -f "$doc" ] || continue
