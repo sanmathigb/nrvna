@@ -42,6 +42,23 @@ NRVNA_RELEASE_BASE_URL="file://$PWD/releases" NRVNA_INSTALL_DIR="$PWD/bin" sh in
 Use the installer and guides from that release. This path also supports testing
 an archive from a local directory.
 
+## Install the agent skill
+
+The optional skill lets a coding agent run nrvna through a local shell. The
+agent must run on the machine that has the commands, model, and workspace. The
+skill installer needs Node.js and npm. Review the
+[skill files](https://github.com/sanmathigb/nrvna/tree/main/skills/nrvna), then
+install the skill:
+
+```sh
+npx skills add sanmathigb/nrvna --skill nrvna --global --agent '*' -y
+```
+
+This installs the skill only. It does not install nrvna commands or a model.
+To choose specific agent hosts, omit `--agent '*'` and select hosts when
+prompted. See the [skill](skills/nrvna/SKILL.md) for host-specific invocation
+forms.
+
 ## Verify the commands
 
 You can verify the commands without a model. Submission does not need one.
