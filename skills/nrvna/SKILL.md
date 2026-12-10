@@ -60,8 +60,8 @@ These are skill arguments, not `wrk` options.
 1. Set `BIN`: use `dirname "$(command -v wrk)"` when available, else `./build` in source or `./bin` in a package.
    Stop if a command is missing. Follow the install rule in `AGENTS.md`: install
    only when the user's request includes setup; otherwise say what is missing.
-   [INSTALL.md](INSTALL.md) in this folder covers the skill, the commands, and a
-   model for one machine.
+   `INSTALL.md` in the guide folder covers the skill, the commands, and a model
+   for one machine.
 2. Check `"$BIN/nrvnad" status "$WORKSPACE" --json` before submission.
    Read the exit code: `0` ready, `2` starting, `1` not running.
 3. A starting daemon does not report its model. Do not submit to an unverified
