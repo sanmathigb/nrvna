@@ -29,6 +29,9 @@ lightly exercised. It needs more users, more machines, more models, more use
 cases, and far more jobs actually run. Try it, report what breaks, and check its
 output before you rely on it.
 
+If you will run the commands yourself, skip to [Install](#install). The next
+section is for handing the work to an agent.
+
 ## Give it to your agent
 
 Give your Codex, Claude, or other shell-capable agent [AGENTS.md](AGENTS.md)
@@ -69,7 +72,10 @@ with those commands. Docs on `main` can describe newer commands. Check `--help`
 before using a command.
 
 The installer does not download a model. Follow [Install](INSTALL.md) to choose
-a model or build from source.
+a model or build from source. For a first model, use one instruction-tuned text
+model at `Q4_K_M` quantization in the 3B to 4B parameter range: about 2 to 3 GB
+on disk, and 8 GB of memory is enough on the CPU. See [a first
+model](INSTALL.md#a-first-model).
 
 The `PATH` change applies to this terminal. Add it to your shell startup file
 for future terminals.
@@ -114,8 +120,23 @@ nrvnad ./ws ./models/vision-model.gguf --mmproj ./models/mmproj.gguf --drain
 flw ./ws "$job"
 ```
 
+Speech generation needs a model that supports it, and one extra file: a vocoder
+or a projector. It runs on the CPU in this release.
+
 Submit one job or a thousand. Each result is a durable file. Stop if submission
 or inference fails, and check model output against its source before you use it.
+
+### If this happens
+
+| What you see | What to do |
+| --- | --- |
+| A job stays queued | No daemon is running. Start `nrvnad`, or pass `--drain`. |
+| `nrvnad` stops at startup | A daemon already owns that workspace. `nrvnad status` reports it. Use that daemon or stop it. |
+| A job has no answer | The job is in `failed/` with `error.txt`. `flw --json` reports the state and the artifact path. |
+| The answer is wrong or cut short | Read `response.txt` for partial text. Give one small question per job. When the answer is cut short, raise `NRVNA_PREDICT`, or `NRVNA_MAX_CTX` when the context limit is the cause. |
+
+These cover a first run. For model setup, see [Install](INSTALL.md). For
+settings, see [Configuration](CONFIGURATION.md).
 
 ## How it's used
 
