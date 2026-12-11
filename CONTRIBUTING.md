@@ -7,8 +7,8 @@ changes to the job contract or public command interface.
 
 Two headers define behavior. Treat them as authoritative:
 
-- `include/nrvna/contract.hpp`: workspace and file names, and their limits.
-- `include/nrvna/lifecycle.hpp`: job states and the moves allowed between them.
+- `include/nrvna/contract.hpp`: job states, workspace paths, and file names.
+- `include/nrvna/lifecycle.hpp`: daemon state and runtime files.
 
 ```text
 input/ready/ → processing/ → output/
