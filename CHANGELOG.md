@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.5 (2026-12-14)
+
+Documentation-only release. The binaries behave as in 0.2.4. This release
+rebuilds the archives so the bundled guides match the repository.
+
+- Rebuild the first-run path in `README.md`: install, one text job, and a table
+  that starts from the symptom. The model guidance stays at the class level.
+- Name the owner of each contract decision, and state that `tests/` checks both
+  headers.
+- Keep each model requirement in one page. The speech-generation requirements
+  move into `INSTALL.md`, and the duplicate copies go away.
+- Keep effort state in `plans/<effort>/PROGRESS.md` and name the five headings it
+  holds, so a later session resumes from files and `git log`.
+
+Known limitation: the guides cannot show that model output is correct. Check
+every required fact against the source before you rely on it.
+
 ## 0.2.4 (2026-12-08)
 
 Harden job input and artifact handling. Update the guides and release archives
