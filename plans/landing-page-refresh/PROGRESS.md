@@ -3,8 +3,9 @@
 Goal: keep https://sanmathigb.github.io/nrvna/ true to the v0.2.4 primitives.
 Resume from this file and `git log`, not from a fresh analysis.
 
-State: rebuilt and committed on `gh-pages` as `1fca093`. Not pushed, so the live
-page is still the old one.
+State: rebuilt and committed on `gh-pages` as `1fca093`, and the progress-file
+convention is documented on `main` as `c78e731`. Neither branch is pushed:
+`main` is ahead 2, `gh-pages` ahead 1, and the live page is still `9e6d992`.
 
 ## Done
 
@@ -27,6 +28,8 @@ page is still the old one.
   finished state so the diagram survives without JavaScript.
 - Verified: HTML parses, no class drift, ten outbound links return 200.
 - Removed the worktree; `main` shows only the pre-existing untracked files.
+- Added the `## Keep progress on disk` section to `AGENTS.md` (`c78e731`) so
+  the next session reads this file instead of rebuilding the analysis.
 
 ## In progress
 
