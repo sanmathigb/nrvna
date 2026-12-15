@@ -91,6 +91,31 @@ Nothing.
 - 500 distinct photos cannot be tested in one session. A scaled test needs many
   distinct images of the same size.
 
+## Verdict against the original test
+
+The test came from a review prompt: run one local batch two ways, kill both
+halfway, and compare how many jobs finish without intervention, total time and
+peak memory, and glue code. If nrvna wins on any of them, that number becomes the
+first line of the README.
+
+- **Jobs finished after a kill:** equal. Both arms finished 5 of 5 after one
+  operator restart. nrvna recovered the orphaned job (the job reports
+  `recovery_attempts: 1`). The server script skipped the three finished files,
+  redid the in-flight photo, and left one empty `.tmp` file from the killed curl.
+  No numeric win.
+- **Total time and peak memory:** equal within noise with matched native builds:
+  10.5-11.8 s against 10.2-12.4 s per fresh photo, 2.01 GB against 2.16 GB peak
+  RSS. The earlier 4x gap came from mismatched build flags. No numeric win.
+- **Glue code:** nrvna wins on this point. The server arm needed a 13-line shell
+  loop plus server start and restart. The nrvna arm used three commands and a
+  workspace directory. This is a qualitative difference, not a benchmark number.
+
+The prompt's condition for a numeric README headline is not met. No measured
+number separates nrvna from a script around a server. The README stays without
+benchmark numbers. The claim is built-in durable job state, orphan recovery, and
+failure folders with three commands, against a script and a server the operator
+writes and restarts.
+
 ## Open questions
 
 - CI release binaries use `GGML_NATIVE=OFF` and are about 4x slower on CPU than
@@ -99,16 +124,11 @@ Nothing.
   which changes the static single-file packaging. Decide whether that trade is
   worth it or keep source builds as the fast path.
 - Do the timings hold with distinct photos and a larger batch, say 20 images?
-- Should the README claim mention time at all, or only the workspace state and
-  recovery behavior?
 
 ## Next step
 
-Decide the launch wording from these numbers. No speed or memory claim is safe:
-with equal build flags the arms are equal on CPU, and the 2.01 GB against
-2.16 GB memory difference is small. The honest difference is built-in job state
-and recovery with three commands, against a script and a long-running server you
-write and restart yourself. If a performance statement is ever made, it must
-name the build flags, because a portable `GGML_NATIVE=OFF` binary is about 4x
-slower than a native build. If a larger run is wanted, generate 20 distinct
-512x512 photos and repeat both crash tests.
+No speed, memory, or recovery count claim is earned by this benchmark. If a
+performance statement is ever made, it must name the build flags, because a
+portable `GGML_NATIVE=OFF` binary is about 4x slower than a native build. If a
+larger run is wanted, generate 20 distinct 512x512 photos and repeat both crash
+tests.
