@@ -5,7 +5,9 @@ script around `llama-server`. Kill both halfway. Compare finished jobs, time,
 memory, and glue code.
 
 State: both arms measured on the same machine with the same model, photos, prompt,
-and kill test. No 500-image run has been done. Nothing is pushed.
+and kill test. The first comparison used different CPU build flags for the two
+arms; a native nrvna build matched the server's speed. No 500-image run has been
+done. Nothing is pushed.
 
 ## Done
 
@@ -66,11 +68,20 @@ Nothing.
   writing or maintaining that glue.
 - Both arms need someone to restart the process after a kill: `nrvnad --drain`
   or the server plus the script. Neither auto-restarts the other.
-- On this machine the server arm was about 4x faster than nrvna for a fresh
-  photo (11 s vs 45 s) even though both link the same llama.cpp commit. User CPU
-  was 75 s for the server run and 309 s for the nrvna run. The cause is not
-  known. Candidates are nrvna's 8 vision threads against the server's 4, and
-  nrvna's larger default batch/ubatch (2048 against the server's defaults).
+- The first comparison showed the server arm about 4x faster than nrvna for a
+  fresh photo (10-11 s against 44-45 s). The cause was the build flags, not
+  nrvna's pipeline. The local `build/` directory was configured with
+  `-DGGML_NATIVE=OFF`, as CI does for portable release binaries, while
+  `~/ws/llama.cpp/build` used the default `GGML_NATIVE=ON` (`-march=native`,
+  AVX2/FMA). With a native nrvna build (`build-native`, same flags otherwise),
+  image encoding fell from 42.7 s to 9.1-10.4 s, job duration fell from 44.0 s
+  to 10.5-11.8 s, and user CPU fell from 310 s to 74-79 s. The server request
+  was 10.2-10.7 s with 52-53 s user CPU at 4 threads, and 10.4-12.4 s with
+  84-94 s user CPU at 8 threads. Batch size made no difference: the server with
+  `-b 276 -ub 276` took 10.6-12.3 s. With equal build flags, nrvna and
+  llama-server have the same CPU speed within measurement noise. nrvna used 8
+  threads where the server default used 4, which raises CPU time but not wall
+  time.
 - Memory is close: nrvna 2.01 GB, server 2.16 GB peak RSS. Memory does not
   separate the arms in any practical way.
 - The server's prompt cache makes repeated identical photos look much cheaper
@@ -82,16 +93,22 @@ Nothing.
 
 ## Open questions
 
-- Why does nrvna take about 4x the CPU per photo with the same llama.cpp commit?
-  Test `NRVNA_BATCH`/`NRVNA_UBATCH` smaller, and compare vision thread count.
-- Does the gap hold with distinct photos and a larger batch of, say, 20 images?
+- CI release binaries use `GGML_NATIVE=OFF` and are about 4x slower on CPU than
+  a native source build on this machine. Runtime CPU dispatch through
+  `GGML_CPU_ALL_VARIANTS` requires `GGML_BACKEND_DL` and `BUILD_SHARED_LIBS`,
+  which changes the static single-file packaging. Decide whether that trade is
+  worth it or keep source builds as the fast path.
+- Do the timings hold with distinct photos and a larger batch, say 20 images?
 - Should the README claim mention time at all, or only the workspace state and
   recovery behavior?
 
 ## Next step
 
-Decide the launch wording from these numbers. Do not claim a speed or memory win
-for nrvna on CPU. The honest difference is built-in job state and recovery with
-three commands, against a script and a long-running server you write and restart
-yourself. If a larger run is wanted, generate 20 distinct 512x512 photos and
-repeat both crash tests.
+Decide the launch wording from these numbers. No speed or memory claim is safe:
+with equal build flags the arms are equal on CPU, and the 2.01 GB against
+2.16 GB memory difference is small. The honest difference is built-in job state
+and recovery with three commands, against a script and a long-running server you
+write and restart yourself. If a performance statement is ever made, it must
+name the build flags, because a portable `GGML_NATIVE=OFF` binary is about 4x
+slower than a native build. If a larger run is wanted, generate 20 distinct
+512x512 photos and repeat both crash tests.
