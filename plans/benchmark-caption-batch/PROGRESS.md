@@ -91,6 +91,27 @@ Nothing.
 - 500 distinct photos cannot be tested in one session. A scaled test needs many
   distinct images of the same size.
 
+## Objective checks
+
+Run with the native `build-native` nrvna binaries, the same model and image,
+and fresh `/tmp` workspaces.
+
+| Check | nrvna | llama-server script |
+| --- | --- | --- |
+| Submit 5 jobs with no model or server | 5/5 accepted, 5 in `input/ready/`, 0 model files in workspace | 0/5, health returned HTTP 000 (connection refused) |
+| Failure isolation: 4 valid images and 1 invalid image | 4 in `output/` with results, 1 in `failed/` with `error.txt` ("Failed to load image(s)"), `--drain` exit 1, 0 stray temp files | 4 in `out/` with results, 1 empty `bad.txt.tmp` (0 bytes), no failure record, script exit 0, Python traceback on stderr |
+| Stray files after `kill -9` mid-job | state: 1 output, 1 processing, 3 ready; 0 stray temp files; restart recovered 1 orphan (`recovery_attempts: 1`) and finished 5/5 | state: 0 output, 1 `out/0001.txt.tmp`; rerun finished 5/5 and removed the `.tmp`; the bad-image case also left `bad.txt.tmp` |
+| Listening network sockets while running | 0 TCP listeners, 0 inet sockets (`lsof`) | 1 TCP listener on 127.0.0.1:8081 |
+| Glue code lines | 0 (three commands) | 13 code lines (15 total) for `caption.sh`; 158 code lines (189 total) for `caption-parity.py` |
+
+`caption-parity.py` reaches parity on the measured points: submit without a
+server (3/3), kill mid-job, orphan recovery with `recovery_attempts: 1`, retry
+ceiling, `error.txt`, tags, and atomic output. In its test run it finished 2
+valid jobs, failed 1 invalid job with `HTTP Error 400`, exited 1, and left 0
+`.tmp` files. The line count is one implementation in Python; treat it as an
+effort proxy, not a bound. `wrk` rejected a missing image path at submission
+(exit 1); a corrupt image file was accepted and failed at processing.
+
 ## Verdict against the original test
 
 The test came from a review prompt: run one local batch two ways, kill both
