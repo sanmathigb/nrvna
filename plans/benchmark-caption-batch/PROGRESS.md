@@ -150,12 +150,22 @@ prompt: "Reply with one word only: yes". nrvna and llama-server used
 | Install payload, no model | 31.6 MiB for 3 binaries (`wrk` 12.9 MiB, `nrvnad` 18.4 MiB, `flw` 0.3 MiB) | 27.4 MiB for `llama-server` and 9 shared libraries | 117 MiB app bundle; `ollama` binary 58.6 MiB |
 | Worker processes during one job | 1 (`nrvnad`), 0 child processes | 1 (`llama-server`), 0 child processes | 2 (`ollama serve` plus an `ollama runner` child) |
 | Processes idle after the job | 1 while the daemon runs; 0 after `nrvnad stop` | 1 while the server runs; 0 after stop | 2 while the model stays loaded; 1 after `ollama stop` (the model stays loaded for 5 minutes by default) |
+| Listening TCP sockets during one job | 0; `nrvnad` opened no TCP socket in the sample window | 1 (`127.0.0.1:8084`, set with `--port`; default 8080) plus 1 accepted client connection | 2: `ollama serve` listens on `127.0.0.1:11434` and the runner listens on an ephemeral loopback port (`127.0.0.1:65208` in this run, `127.0.0.1:65050` in the earlier run); serve also opens an internal loopback connection to the runner |
 | Config files to author before the first job | 0; a workspace path and the prompt are enough | 0; the server start used 7 flags | 0; the model is pulled by name into `~/.ollama/models` |
 | Files created outside the workspace | 0 | 0 | `~/.ollama`: 42 files total, including `id_ed25519` key pair, `history`, 12 log files, and 27 model files (8.8 GB) |
+| Disk writes during the job | 3 files inside the workspace job directory (`meta.json`, `prompt.txt`, `result.txt`) | 0 | appends to `~/.ollama/logs/server.log` (16,785 to 31,442 bytes); the file count stayed at 42 |
 | Workspace files after the first job and stop | 4: `output/<id>/` holds `meta.json`, `prompt.txt`, and `result.txt`; `.nrvnad.lock` remains. While the daemon runs, `.nrvnad.info` (135 B), `.nrvnad.lock`, `.nrvnad.pid`, and `.nrvnad.ready` also exist. | none | none |
 
 The client process (`flw -w` or `curl`) adds one process while it waits and is
 not counted above.
+
+Sockets were sampled at 50 ms intervals with `lsof -nP -a -p <pid> -i`
+during the same prompt. The Ollama tray app (`Ollama --fast-startup`) also
+held `127.0.0.1:64970` before and during the job; it is a pre-existing UI
+process, separate from `ollama serve` and the runner. The nrvna sample forced
+CPU with `NRVNA_GPU_LAYERS=0` because auto-fit selected Metal and aborted in
+`ggml_metal_buffer_set_tensor` on this host. The Ollama model was unloaded
+with `ollama stop` after the measurement.
 
 - nrvna's payload is close to llama-server's because `nrvnad` contains the
   llama.cpp runtime. The size claim is the architecture, not the archive:
