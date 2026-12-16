@@ -137,6 +137,36 @@ benchmark numbers. The claim is built-in durable job state, orphan recovery, and
 failure folders with three commands, against a script and a server the operator
 writes and restarts.
 
+## Footprint checks
+
+Run on the same machine with the native `build-native` nrvna binaries,
+`~/ws/llama.cpp/build/bin/llama-server`, and the installed Ollama app. First job
+prompt: "Reply with one word only: yes". nrvna and llama-server used
+`models/smollm2-1.7b.gguf`; Ollama used the installed `llama3.2:latest` model
+(blob 1,925.8 MiB).
+
+| Check | nrvna | llama-server | Ollama |
+| --- | --- | --- | --- |
+| Install payload, no model | 31.6 MiB for 3 binaries (`wrk` 12.9 MiB, `nrvnad` 18.4 MiB, `flw` 0.3 MiB) | 27.4 MiB for `llama-server` and 9 shared libraries | 117 MiB app bundle; `ollama` binary 58.6 MiB |
+| Worker processes during one job | 1 (`nrvnad`), 0 child processes | 1 (`llama-server`), 0 child processes | 2 (`ollama serve` plus an `ollama runner` child) |
+| Processes idle after the job | 1 while the daemon runs; 0 after `nrvnad stop` | 1 while the server runs; 0 after stop | 2 while the model stays loaded; 1 after `ollama stop` (the model stays loaded for 5 minutes by default) |
+| Config files to author before the first job | 0; a workspace path and the prompt are enough | 0; the server start used 7 flags | 0; the model is pulled by name into `~/.ollama/models` |
+| Files created outside the workspace | 0 | 0 | `~/.ollama`: 42 files total, including `id_ed25519` key pair, `history`, 12 log files, and 27 model files (8.8 GB) |
+| Workspace files after the first job and stop | 4: `output/<id>/` holds `meta.json`, `prompt.txt`, and `result.txt`; `.nrvnad.lock` remains. While the daemon runs, `.nrvnad.info` (135 B), `.nrvnad.lock`, `.nrvnad.pid`, and `.nrvnad.ready` also exist. | none | none |
+
+The client process (`flw -w` or `curl`) adds one process while it waits and is
+not counted above.
+
+- nrvna's payload is close to llama-server's because `nrvnad` contains the
+  llama.cpp runtime. The size claim is the architecture, not the archive:
+  three binaries with no config file, no key pair, no model registry, and no
+  background service that stays after the work ends.
+- Ollama's bundle is 3.7 times the nrvna triple, and its serving path uses two
+  processes with a separate runner child. The runner started with
+  `--port 65050`.
+- `~/ws/llama.cpp/build/bin` also holds old library versions and other tools;
+  only the files named by `otool -L` for `llama-server` were counted.
+
 ## Open questions
 
 - CI release binaries use `GGML_NATIVE=OFF` and are about 4x slower on CPU than
