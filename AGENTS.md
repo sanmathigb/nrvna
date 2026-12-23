@@ -328,24 +328,3 @@ Write documentation in ASD-STE100 Simplified Technical English: common words, on
 term per concept, short active sentences, one topic per paragraph, and no idioms or
 hype. Do not rewrite commands, identifiers, or quoted output. Use `nrvna` in
 lowercase.
-
-## Keep progress on disk
-
-An effort that needs more than one session gets a progress file at
-`plans/<effort>/PROGRESS.md`. A change to the job contract, a release, a doc
-rewrite, or a page rebuild is one effort. A one-line fix is not.
-
-Keep these five headings:
-
-- `Done`: each step that passed its check, with its commit hash.
-- `In progress`: the step you are on now.
-- `Learned`: the facts that cost time and would cost it again.
-- `Open questions`: the decisions you cannot make alone.
-- `Next step`: the exact command to run first.
-
-Write the file at each milestone and commit it with the change. After a context
-loss, read the file and `git log`. Do not repeat the analysis from the start.
-
-Record the checks that did not run. A progress file that claims a pass it did not
-have is worse than no file. When the effort is merged, delete the file, or record
-the result in `CHANGELOG.md`.

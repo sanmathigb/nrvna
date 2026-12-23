@@ -34,9 +34,10 @@ section is for handing the work to an agent.
 
 ## Give it to your agent
 
-Give your Codex, Claude, or other shell-capable agent [AGENTS.md](AGENTS.md)
-and this task. The guide covers installation, model setup, first jobs, and
-application design.
+Paste [AGENTS.md](AGENTS.md) into your Codex, Claude, or other shell-capable
+agent, make sure you have a model for your hardware and task, and you are good
+to go. The guide covers installation, model setup, first jobs, and application
+design.
 
 ```text
 Read the attached nrvna AGENTS.md. Install nrvna if needed.
